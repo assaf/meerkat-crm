@@ -279,7 +279,7 @@ func GetContactsRandom(c *gin.Context) {
 		return
 	}
 
-	var selectedFields = []string{"ID", "firstname", "lastname", "nickname", "circles", "photo_thumbnail_file"}
+	var selectedFields = []string{"ID", "firstname", "lastname", "nickname", "circles", "photo_thumbnail_file", "organization", "email"}
 
 	var contacts []models.Contact
 	query := db.Model(&models.Contact{}).Where("user_id = ?", userID).Where("archived = ?", false).

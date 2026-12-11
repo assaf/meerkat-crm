@@ -34,7 +34,7 @@ import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import CallMergeIcon from '@mui/icons-material/CallMerge';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
-import { contactDisplayName } from './utils/contactName';
+import { contactDisplayName, contactInitial } from './utils/contactName';
 import { thumbnailSrc } from './utils/thumbnail';
 
 // Mirrors models.MaxBulkContacts on the server
@@ -471,7 +471,7 @@ export default function ContactsPage() {
                   />
                 )}
                 <Avatar src={thumbnailSrc(contact.photo_thumbnail)} sx={{ width: 48, height: 48, mr: 1.5, bgcolor: 'primary.main' }}>
-                  {contact.firstname.charAt(0)}
+                  {contactInitial(contact)}
                 </Avatar>
                 <Box sx={{ flex: 1 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

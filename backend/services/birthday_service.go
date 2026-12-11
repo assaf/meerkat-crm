@@ -4,10 +4,31 @@ import (
 	"fmt"
 	"meerkat/models"
 	"slices"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 )
+
+// contactBirthdayName mirrors the frontend display-name fallback: a person
+// name (nickname preferred, as before), then organization, then email, so
+// email-only contacts still show something on their birthday card.
+func contactBirthdayName(c models.Contact) string {
+	name := c.Firstname
+	if c.Nickname != "" {
+		name = c.Nickname
+	}
+	if c.Lastname != "" {
+		name += " " + c.Lastname
+	}
+	if strings.TrimSpace(name) != "" {
+		return strings.TrimSpace(name)
+	}
+	if strings.TrimSpace(c.Organization) != "" {
+		return strings.TrimSpace(c.Organization)
+	}
+	return strings.TrimSpace(c.Email)
+}
 
 // GetUpcomingBirthdays fetches upcoming birthdays for a specific user
 // Returns birthdays sorted by days until birthday, with smart limits
@@ -41,13 +62,7 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 
 	// Convert contacts to Birthday DTOs
 	for _, contact := range contacts {
-		name := contact.Firstname
-		if contact.Nickname != "" {
-			name = contact.Nickname
-		}
-		if contact.Lastname != "" {
-			name += " " + contact.Lastname
-		}
+		name := contactBirthdayName(contact)
 
 		birthdays = append(birthdays, models.Birthday{
 			Type:           "contact",
@@ -101,13 +116,7 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 	// Convert relationships to Birthday DTOs
 	for _, rel := range relationships {
 		parentContact := parentContacts[rel.ContactID]
-		parentName := parentContact.Firstname
-		if parentContact.Nickname != "" {
-			parentName = parentContact.Nickname
-		}
-		if parentContact.Lastname != "" {
-			parentName += " " + parentContact.Lastname
-		}
+		parentName := contactBirthdayName(parentContact)
 
 		birthdays = append(birthdays, models.Birthday{
 			Type:                  "relationship",

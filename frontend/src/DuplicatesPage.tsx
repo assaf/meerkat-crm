@@ -22,7 +22,7 @@ import MergeContactsDialog from './components/MergeContactsDialog';
 import { useDuplicateContacts } from './hooks/useDuplicateContacts';
 import { useSnackbar } from './context/SnackbarContext';
 import { getErrorMessage } from './utils/errorHandler';
-import { contactDisplayName } from './utils/contactName';
+import { contactDisplayName, contactInitial } from './utils/contactName';
 import { thumbnailSrc } from './utils/thumbnail';
 
 function ContactSummary({ contact }: { contact: DuplicateContactSummary }) {
@@ -37,7 +37,7 @@ function ContactSummary({ contact }: { contact: DuplicateContactSummary }) {
         flex: 1,
         minWidth: 0
       }}>
-      <Avatar src={thumbnailSrc(contact.photo_thumbnail)}>{contact.firstname?.[0]}</Avatar>
+      <Avatar src={thumbnailSrc(contact.photo_thumbnail)}>{contactInitial(contact)}</Avatar>
       <Box sx={{ minWidth: 0 }}>
         <Stack direction="row" spacing={1} sx={{
           alignItems: "center"

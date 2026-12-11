@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { contactDisplayName } from './contactName';
+import { contactDisplayName, contactInitial } from './contactName';
 
 const anna = { prefix: 'Dr.', firstname: 'Anna', middle_name: 'Maria', lastname: 'Schmidt', suffix: 'PhD', nickname: 'Annie' };
 
@@ -31,4 +31,12 @@ test('falls back to the organization, then the email, when there is no person na
   expect(contactDisplayName({ firstname: '  ', organization: ' Acme ', email: 'a@example.com' })).toBe('Acme');
   expect(contactDisplayName({ email: ' a@example.com ' })).toBe('a@example.com');
   expect(contactDisplayName({ email: '  ' })).toBe('');
+});
+
+test('initial comes from the display name fallback chain', () => {
+  expect(contactInitial(anna)).toBe('A');
+  expect(contactInitial({ nickname: 'Annie' })).toBe('A');
+  expect(contactInitial({ organization: 'Acme Corp' })).toBe('A');
+  expect(contactInitial({ email: 'jarett.dery@macerich.com' })).toBe('j');
+  expect(contactInitial({})).toBe('');
 });

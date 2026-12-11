@@ -33,7 +33,7 @@ import { CONTACT_FIELDS } from '../contactFields';
 import { useDateFormat } from '../DateFormatProvider';
 import { useContactSearch } from '../hooks/useContactSearch';
 import { getErrorMessage } from '../utils/errorHandler';
-import { contactDisplayName } from '../utils/contactName';
+import { contactDisplayName, contactInitial } from '../utils/contactName';
 import { thumbnailSrc } from '../utils/thumbnail';
 
 interface MergeContactsDialogProps {
@@ -197,7 +197,7 @@ export default function MergeContactsDialog({
       <Stack direction="row" spacing={1.5} sx={{
         alignItems: "center"
       }}>
-        <Avatar src={thumbnailSrc(contact.photo_thumbnail)}>{contact.firstname?.[0]}</Avatar>
+        <Avatar src={thumbnailSrc(contact.photo_thumbnail)}>{contactInitial(contact)}</Avatar>
         <Typography variant="subtitle1" noWrap>
           {contactDisplayName(contact)}
         </Typography>

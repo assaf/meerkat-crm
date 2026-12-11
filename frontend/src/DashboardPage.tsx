@@ -33,6 +33,7 @@ import { useSnackbar } from './context/SnackbarContext';
 import { useConfirm } from './components/ConfirmDialog';
 import { thumbnailSrc } from './utils/thumbnail';
 import { now } from './utils/now';
+import { contactDisplayName, contactInitial } from './utils/contactName';
 
 function DashboardPage() {
   const { t } = useTranslation();
@@ -76,7 +77,7 @@ function DashboardPage() {
       const uniqueMissingIds = Array.from(new Set(missingContactIds));
 
       if (uniqueMissingIds.length > 0) {
-        const minimalFields = ['ID', 'firstname', 'lastname', 'nickname'];
+        const minimalFields = ['ID', 'firstname', 'lastname', 'nickname', 'organization', 'email'];
         const fetchedContacts = await Promise.all(
           uniqueMissingIds.map(id => getContact(id, minimalFields).catch(() => null))
         );
@@ -161,10 +162,7 @@ function DashboardPage() {
     return formattedDate;
   };
 
-  const getContactName = (contact: Contact) => {
-    if (contact.nickname) return `${contact.nickname} ${contact.lastname}`;
-    return `${contact.firstname} ${contact.lastname}`;
-  };
+  const getContactName = (contact: Contact) => contactDisplayName(contact, { nickname: true });
 
 
   if (loading) {
@@ -524,7 +522,7 @@ function DashboardPage() {
                         src={thumbnailSrc(contact.photo_thumbnail)}
                         sx={{ bgcolor: 'secondary.main', width: 40, height: 40 }}
                       >
-                        {contact.firstname.charAt(0)}
+                        {contactInitial(contact)}
                       </Avatar>
                       <Box sx={{ flexGrow: 1 }}>
                         <Typography variant="body2" sx={{

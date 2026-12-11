@@ -40,3 +40,8 @@ export function contactDisplayName(
   // email address) shows the email rather than nothing.
   return name || contact.organization?.trim() || contact.email?.trim() || '';
 }
+
+/** First character of the display name, for avatar fallbacks. */
+export function contactInitial(contact: ContactNameParts): string {
+  return contactDisplayName(contact, { nickname: true }).replace(/^"/, '').charAt(0);
+}

@@ -13,7 +13,7 @@ import CallMergeIcon from '@mui/icons-material/CallMerge';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import { useTranslation } from 'react-i18next';
 import { ContactFieldKey, resolveEnabledFields } from '../contactFields';
-import { contactDisplayName } from '../utils/contactName';
+import { contactDisplayName, contactInitial } from '../utils/contactName';
 
 export interface ProfileValues {
   prefix: string;
@@ -111,7 +111,7 @@ export default function ContactHeader({
           >
             <Avatar
               src={profilePic || undefined}
-              alt={contact.firstname}
+              alt={displayName}
               sx={{
                 width: 90,
                 height: 90,
@@ -122,7 +122,7 @@ export default function ContactHeader({
               }}
               onClick={onUploadProfilePicture}
             >
-              {contact.firstname.charAt(0)}
+              {contactInitial(contact)}
             </Avatar>
             {onUploadProfilePicture && (
               <IconButton

@@ -39,6 +39,13 @@ func setupRouter() (*gorm.DB, *gin.Engine) {
 	if err := db.Exec(string(ftsSQL)).Error; err != nil {
 		panic(err)
 	}
+	orgFTSSQL, err := os.ReadFile("../database/migrations/000043_add_organization_to_fts.up.sql")
+	if err != nil {
+		panic(err)
+	}
+	if err := db.Exec(string(orgFTSSQL)).Error; err != nil {
+		panic(err)
+	}
 
 	user := models.User{Username: "tester", Password: "password123", Email: "tester@example.com"}
 	if err := db.Create(&user).Error; err != nil {

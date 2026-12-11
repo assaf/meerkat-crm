@@ -25,3 +25,10 @@ test('full adds prefix, middle name and suffix', () => {
   expect(contactDisplayName(anna, { full: true })).toBe('Dr. Anna Maria Schmidt PhD');
   expect(contactDisplayName(anna, { full: true, nickname: true })).toBe('Dr. Anna "Annie" Maria Schmidt PhD');
 });
+
+test('falls back to the organization, then the email, when there is no person name', () => {
+  expect(contactDisplayName({ firstname: 'Anna', organization: 'Acme', email: 'a@example.com' })).toBe('Anna');
+  expect(contactDisplayName({ firstname: '  ', organization: ' Acme ', email: 'a@example.com' })).toBe('Acme');
+  expect(contactDisplayName({ email: ' a@example.com ' })).toBe('a@example.com');
+  expect(contactDisplayName({ email: '  ' })).toBe('');
+});

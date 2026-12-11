@@ -219,7 +219,11 @@ func GetContacts(c *gin.Context) {
 			query = applyContactSearch(query, userID, searchTerm, match)
 		}
 		if circle != "" {
-			query = query.Where("EXISTS (SELECT 1 FROM json_each(contacts.circles) WHERE json_each.value = ?)", circle)
+			if isPostgres() {
+				query = query.Where("EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN circles IS JSON THEN circles::jsonb ELSE '[]'::jsonb END) elem WHERE elem #>> '{}' = ?)", circle)
+			} else {
+				query = query.Where("EXISTS (SELECT 1 FROM json_each(contacts.circles) WHERE json_each.value = ?)", circle)
+			}
 		}
 		return query
 	}
@@ -564,9 +568,15 @@ func GetCircles(c *gin.Context) {
 	var circleNames []string
 
 	// Raw SQL query to extract unique circle names
-	err := db.Raw(`SELECT DISTINCT json_each.value AS circle
+	query := `SELECT DISTINCT json_each.value AS circle
 	               FROM contacts, json_each(contacts.circles)
-	               WHERE contacts.user_id = ?`, userID).Scan(&circleNames).Error
+	               WHERE contacts.user_id = ?`
+	if isPostgres() {
+		query = `SELECT DISTINCT elem #>> '{}' AS circle
+	               FROM contacts, jsonb_array_elements(CASE WHEN contacts.circles IS JSON THEN contacts.circles::jsonb ELSE '[]'::jsonb END) elem
+	               WHERE contacts.user_id = ?`
+	}
+	err := db.Raw(query, userID).Scan(&circleNames).Error
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve circles").WithError(err))
 		return

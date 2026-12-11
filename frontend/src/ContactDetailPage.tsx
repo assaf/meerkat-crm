@@ -5,7 +5,7 @@ import {
   Contact,
   getContact,
   updateContact,
-  getContactProfilePicture,
+  profilePictureSrc,
   deleteContact,
   uploadProfilePicture,
   removeProfilePicture,
@@ -270,7 +270,6 @@ function ContactDetail() {
   useEffect(() => {
     if (!id) return;
 
-    let currentBlobUrl: string | null = null;
 
     const fetchData = async () => {
       try {
@@ -302,22 +301,8 @@ function ContactDetail() {
           refreshEmploymentHistory()
         ]);
 
-        // Only fetch profile picture if contact has one (avoid unnecessary 404)
-        if (contactData.photo) {
-          try {
-            const blob = await getContactProfilePicture(id);
-            if (blob) {
-              currentBlobUrl = URL.createObjectURL(blob);
-              setProfilePic(currentBlobUrl);
-            } else {
-              setProfilePic('');
-            }
-          } catch (err) {
-            console.error('Error fetching profile picture:', err);
-          }
-        } else {
-          setProfilePic('');
-        }
+        // Only point at the picture endpoint if the contact has one (avoid unnecessary 404)
+        setProfilePic(contactData.photo ? profilePictureSrc(id) : '');
 
         setLoading(false);
       } catch (err) {
@@ -328,11 +313,6 @@ function ContactDetail() {
 
     fetchData();
 
-    return () => {
-      if (currentBlobUrl) {
-        URL.revokeObjectURL(currentBlobUrl);
-      }
-    };
   }, [id, reloadKey, refreshReminders, refreshRelationships, refreshEmploymentHistory]);
 
   // Combine and sort notes, activities, and completions for timeline
@@ -724,15 +704,10 @@ function ContactDetail() {
 
     await uploadProfilePicture(id, croppedImageBlob);
 
-    // Refresh the profile picture
-    const blob = await getContactProfilePicture(id);
-    if (blob) {
-      // Revoke old URL to prevent memory leaks
-      if (profilePic) {
-        URL.revokeObjectURL(profilePic);
-      }
-      setProfilePic(URL.createObjectURL(blob));
-    }
+    // Refresh via the same-origin URL (cache-busted); never fetch a blob,
+    // which cross-origin S3 redirects would block.
+    const src = profilePictureSrc(id);
+    setProfilePic(src + (src.includes('?') ? '&' : '?') + 'v=' + Date.now());
   };
 
   // Resolves to false when the user cancels the confirmation; throws when the request fails.
@@ -748,9 +723,6 @@ function ContactDetail() {
 
     await removeProfilePicture(id);
 
-    if (profilePic) {
-      URL.revokeObjectURL(profilePic);
-    }
     setProfilePic('');
     setContact(prev => (prev ? { ...prev, photo: '' } : prev));
     return true;

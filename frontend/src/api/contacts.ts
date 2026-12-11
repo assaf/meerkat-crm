@@ -1,5 +1,6 @@
 // Contact-related API calls
 import { apiFetch, apiJson, API_BASE_URL, getAuthHeaders, parseErrorResponse } from './client';
+import { thumbnailSrc } from '../utils/thumbnail';
 
 export interface ContactValue {
   type: string;
@@ -173,21 +174,15 @@ export async function deleteContact(
   });
 }
 
-// Get contact profile picture
-export async function getContactProfilePicture(
-  id: string | number,
-  thumbnail: boolean = false
-): Promise<Blob | null> {
-  const url = thumbnail
+// Profile picture URL for direct use as an img src. The endpoint may answer
+// with a redirect to a presigned S3 URL, which an img follows without CORS;
+// fetching it as a blob would be blocked cross-origin, so callers must not
+// fetch() this URL and read a blob.
+export function profilePictureSrc(id: string | number, thumbnail = false): string {
+  const path = thumbnail
     ? `${API_BASE_URL}/contacts/${id}/profile_picture?thumbnail=true`
     : `${API_BASE_URL}/contacts/${id}/profile_picture`;
-  const response = await apiFetch(url);
-
-  if (!response.ok) {
-    return null;
-  }
-
-  return response.blob();
+  return thumbnailSrc(path) ?? path;
 }
 
 // Upload contact profile picture

@@ -204,7 +204,12 @@ func listUnassignedNotes(ctx context.Context, in *listNotesInput) (*out[NotePage
 		query = query.Where("notes.date < ?", to.AddDate(0, 0, 1)) // through the whole last day
 	}
 	if match, ok := ftsMatch(in.Search); ok {
-		query = query.Where("notes.id IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)", match)
+		if isPostgres() {
+			pgq, _ := pgTsQuery(in.Search)
+			query = query.Where("notes.fts_vec @@ to_tsquery('simple_unaccent', ?)", pgq)
+		} else {
+			query = query.Where("notes.id IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)", match)
+		}
 	} else if search := strings.ToLower(strings.TrimSpace(in.Search)); search != "" {
 		query = query.Where(likeAny("LOWER(content)"), searchArg(search))
 	}

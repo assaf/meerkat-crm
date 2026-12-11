@@ -1,0 +1,1 @@
+ALTER TABLE contacts ADD COLUMN archived BOOLEAN DEFAULT false NOT NULL;

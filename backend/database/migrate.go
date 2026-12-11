@@ -6,19 +6,34 @@ import (
 	"fmt"
 	"meerkat/logger"
 	"strings"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
+	pgmig "github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	gormpostgres "gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
+//go:embed migrations_postgres/*.sql
+var migrationsPostgresFS embed.FS
+
+// dialect is "sqlite" or "postgres", set by the InitDB* entry point in use.
+// Controllers branch on IsPostgres for dialect-specific SQL (full-text search).
+var dialect = "sqlite"
+
+// IsPostgres reports whether the active connection is PostgreSQL.
+func IsPostgres() bool { return dialect == "postgres" }
+
 // InitDB initializes the database connection and runs migrations
 func InitDB(dbPath string) (*gorm.DB, error) {
+	dialect = "sqlite"
 	// Open database connection for migrations
 	sqlDB, err := sql.Open("sqlite", migrationDSN(dbPath))
 	if err != nil {
@@ -134,23 +149,8 @@ func warnForeignKeyViolations(db *sql.DB, dbPath string) {
 	}
 }
 
-// RunMigrations runs all pending database migrations
-func RunMigrations(db *sql.DB) error {
-	driver, err := withInstance(db, &sqliteConfig{})
-	if err != nil {
-		return fmt.Errorf("failed to create migration driver: %w", err)
-	}
-
-	sourceDriver, err := iofs.New(migrationsFS, "migrations")
-	if err != nil {
-		return fmt.Errorf("failed to create migration source: %w", err)
-	}
-
-	m, err := migrate.NewWithInstance("iofs", sourceDriver, "sqlite", driver)
-	if err != nil {
-		return fmt.Errorf("failed to create migration instance: %w", err)
-	}
-
+// applyMigrations runs pending migrations on an instance, retrying a dirty one.
+func applyMigrations(m *migrate.Migrate) error {
 	// Get current version
 	version, dirty, err := m.Version()
 	if err != nil && err != migrate.ErrNilVersion {
@@ -190,6 +190,83 @@ func RunMigrations(db *sql.DB) error {
 	}
 
 	return nil
+}
+
+// RunMigrations runs all pending SQLite migrations.
+func RunMigrations(db *sql.DB) error {
+	driver, err := withInstance(db, &sqliteConfig{})
+	if err != nil {
+		return fmt.Errorf("failed to create migration driver: %w", err)
+	}
+
+	sourceDriver, err := iofs.New(migrationsFS, "migrations")
+	if err != nil {
+		return fmt.Errorf("failed to create migration source: %w", err)
+	}
+
+	m, err := migrate.NewWithInstance("iofs", sourceDriver, "sqlite", driver)
+	if err != nil {
+		return fmt.Errorf("failed to create migration instance: %w", err)
+	}
+
+	return applyMigrations(m)
+}
+
+// RunPostgresMigrations runs all pending PostgreSQL migrations.
+func RunPostgresMigrations(db *sql.DB) error {
+	driver, err := pgmig.WithInstance(db, &pgmig.Config{})
+	if err != nil {
+		return fmt.Errorf("failed to create migration driver: %w", err)
+	}
+
+	sourceDriver, err := iofs.New(migrationsPostgresFS, "migrations_postgres")
+	if err != nil {
+		return fmt.Errorf("failed to create migration source: %w", err)
+	}
+
+	m, err := migrate.NewWithInstance("iofs", sourceDriver, "postgres", driver)
+	if err != nil {
+		return fmt.Errorf("failed to create migration instance: %w", err)
+	}
+
+	return applyMigrations(m)
+}
+
+// InitDBPostgres initializes the PostgreSQL connection and runs migrations.
+// The pool is kept tiny because on serverless platforms each function
+// instance opens its own pool against a pooled (PgBouncer) endpoint.
+func InitDBPostgres(dsn string) (*gorm.DB, error) {
+	dialect = "postgres"
+
+	sqlDB, err := sql.Open("pgx", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open database: %w", err)
+	}
+	defer sqlDB.Close()
+
+	// Extensions the converted migrations rely on (citext for the former
+	// SQLite COLLATE NOCASE columns). unaccent is created by migration 41.
+	for _, ext := range []string{"citext"} {
+		if _, err := sqlDB.Exec("CREATE EXTENSION IF NOT EXISTS " + ext); err != nil {
+			return nil, fmt.Errorf("failed to enable extension %s: %w", ext, err)
+		}
+	}
+
+	if err := RunPostgresMigrations(sqlDB); err != nil {
+		return nil, fmt.Errorf("failed to run migrations: %w", err)
+	}
+
+	db, err := gorm.Open(gormpostgres.Open(dsn), &gorm.Config{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect with GORM: %w", err)
+	}
+	if pooled, err := db.DB(); err == nil {
+		pooled.SetMaxOpenConns(5)
+		pooled.SetMaxIdleConns(2)
+		pooled.SetConnMaxLifetime(5 * time.Minute)
+	}
+
+	return db, nil
 }
 
 // MigrateDown rolls back the last migration (use with caution)

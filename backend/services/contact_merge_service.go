@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"meerkat/carddav"
+	"meerkat/database"
 	"meerkat/models"
 	"slices"
 	"sort"
@@ -459,9 +460,16 @@ func moveContactData(tx *gorm.DB, userID, targetID, sourceID uint) error {
 
 	// activity_contacts has (activity_id, contact_id) as primary key, so an
 	// activity both contacts attended keeps a single row.
-	if err := tx.Exec(`INSERT OR IGNORE INTO activity_contacts (activity_id, contact_id)
+	insertIgnore := `INSERT OR IGNORE INTO activity_contacts (activity_id, contact_id)
 		SELECT activity_id, ? FROM activity_contacts
-		WHERE contact_id = ? AND activity_id IN (SELECT id FROM activities WHERE user_id = ?)`,
+		WHERE contact_id = ? AND activity_id IN (SELECT id FROM activities WHERE user_id = ?)`
+	if database.IsPostgres() {
+		insertIgnore = `INSERT INTO activity_contacts (activity_id, contact_id)
+		SELECT activity_id, ? FROM activity_contacts
+		WHERE contact_id = ? AND activity_id IN (SELECT id FROM activities WHERE user_id = ?)
+		ON CONFLICT DO NOTHING`
+	}
+	if err := tx.Exec(insertIgnore,
 		targetID, sourceID, userID).Error; err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"database/sql"
 	"errors"
 	"meerkat/carddav"
 	apperrors "meerkat/errors"
@@ -134,13 +135,23 @@ func GetActivities(c *gin.Context) {
 	}
 
 	if match, ok := ftsMatch(search); ok {
-		// The activity's own text, or the name of a contact linked to it
-		baseQuery = baseQuery.Where(
-			"activities.id IN (SELECT rowid FROM activities_fts WHERE activities_fts MATCH ?)"+
-				" OR activities.id IN (SELECT activity_contacts.activity_id FROM activity_contacts"+
-				" JOIN contacts ON contacts.id = activity_contacts.contact_id AND contacts.user_id = ? AND contacts.deleted_at IS NULL"+
-				" WHERE contacts.id IN (SELECT rowid FROM contacts_fts WHERE contacts_fts MATCH ?))",
-			match, userID, "{firstname lastname nickname} : ("+match+")")
+		if isPostgres() {
+			pgq, _ := pgTsQuery(search)
+			baseQuery = baseQuery.Where(
+				"activities.fts_vec @@ to_tsquery('simple_unaccent', @pgq1)"+
+					" OR activities.id IN (SELECT activity_contacts.activity_id FROM activity_contacts"+
+					" JOIN contacts ON contacts.id = activity_contacts.contact_id AND contacts.user_id = ? AND contacts.deleted_at IS NULL"+
+					" WHERE contacts.fts_vec @@ to_tsquery('simple_unaccent', @pgq2))",
+				sql.Named("pgq1", pgq), userID, sql.Named("pgq2", pgq))
+		} else {
+			// The activity's own text, or the name of a contact linked to it
+			baseQuery = baseQuery.Where(
+				"activities.id IN (SELECT rowid FROM activities_fts WHERE activities_fts MATCH ?)"+
+					" OR activities.id IN (SELECT activity_contacts.activity_id FROM activity_contacts"+
+					" JOIN contacts ON contacts.id = activity_contacts.contact_id AND contacts.user_id = ? AND contacts.deleted_at IS NULL"+
+					" WHERE contacts.id IN (SELECT rowid FROM contacts_fts WHERE contacts_fts MATCH ?))",
+				match, userID, "{firstname lastname nickname} : ("+match+")")
+		}
 	} else if search != "" {
 		baseQuery = baseQuery.
 			Select("DISTINCT activities.*").

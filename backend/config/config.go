@@ -51,8 +51,10 @@ type Config struct {
 	WriteTimeout             int    // HTTP server write timeout in seconds
 	IdleTimeout              int    // HTTP server idle timeout in seconds
 	ProfilePhotoDir          string // Directory for storing profile photos (must be absolute path)
+	S3Bucket                 string // S3 bucket for photos when set (Vercel deployment)
 	CardDAVEnabled           bool   // Enable CardDAV server for contact sync
 	CookieSecure             bool   // Set Secure flag on auth cookie (requires HTTPS)
+	GravatarAvatarFetch      bool   // Fetch a Gravatar by email when a contact has no photo
 	CookieDomain             string // Domain for auth cookie (empty = current domain only)
 	RegistrationDisabled     bool   // Disable new user registration
 	PasswordLoginDisabled    bool   // DISABLE_PASSWORD_LOGIN: SSO-only sign-in; only honored while OIDC is enabled (see PasswordLoginEnabled)
@@ -116,8 +118,10 @@ func LoadConfig() *Config {
 		WriteTimeout:            writeTimeout,
 		IdleTimeout:             idleTimeout,
 		ProfilePhotoDir:         getEnv("PROFILE_PHOTO_DIR", ""),
+		S3Bucket:                getEnv("S3_BUCKET_NAME", ""),
 		CardDAVEnabled:          getBoolEnv("CARDDAV_ENABLED", false),
 		CookieSecure:            getBoolEnv("COOKIE_SECURE", false),
+		GravatarAvatarFetch:     getBoolEnv("GRAVATAR_AVATAR_FETCH", false),
 		CookieDomain:            getEnv("COOKIE_DOMAIN", ""),
 		RegistrationDisabled:    getBoolEnv("DISABLE_REGISTRATION", false),
 		PasswordLoginDisabled:   getBoolEnv("DISABLE_PASSWORD_LOGIN", false),
@@ -303,7 +307,7 @@ func (c *Config) Validate() []ValidationError {
 	}
 
 	// Validate Database Path
-	if c.DBPath == "" {
+	if c.DBPath == "" && os.Getenv("DATABASE_URL") == "" {
 		errors = append(errors, ValidationError{
 			Field:   "SQLITE_DB_PATH",
 			Message: "Database path cannot be empty. Set SQLITE_DB_PATH environment variable.",
@@ -311,12 +315,12 @@ func (c *Config) Validate() []ValidationError {
 	}
 
 	// Validate Profile Photo Directory - must be set and absolute path for security
-	if c.ProfilePhotoDir == "" {
+	if c.ProfilePhotoDir == "" && c.S3Bucket == "" {
 		errors = append(errors, ValidationError{
 			Field:   "PROFILE_PHOTO_DIR",
 			Message: "Profile photo directory is required. Set PROFILE_PHOTO_DIR environment variable to an absolute path.",
 		})
-	} else if !filepath.IsAbs(c.ProfilePhotoDir) {
+	} else if c.S3Bucket == "" && !filepath.IsAbs(c.ProfilePhotoDir) {
 		errors = append(errors, ValidationError{
 			Field:   "PROFILE_PHOTO_DIR",
 			Message: fmt.Sprintf("Profile photo directory '%s' must be an absolute path for security.", c.ProfilePhotoDir),

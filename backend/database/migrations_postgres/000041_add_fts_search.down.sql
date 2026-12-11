@@ -1,0 +1,16 @@
+DROP INDEX IF EXISTS activities_fts_vec_idx;
+DROP INDEX IF EXISTS notes_fts_vec_idx;
+DROP INDEX IF EXISTS contacts_fts_vec_idx;
+DROP TRIGGER IF EXISTS activities_fts_au ON activities;
+DROP TRIGGER IF EXISTS activities_fts_ai ON activities;
+DROP TRIGGER IF EXISTS notes_fts_au ON notes;
+DROP TRIGGER IF EXISTS notes_fts_ai ON notes;
+DROP TRIGGER IF EXISTS contacts_fts_au ON contacts;
+DROP TRIGGER IF EXISTS contacts_fts_ai ON contacts;
+DROP FUNCTION IF EXISTS activities_fts_update();
+DROP FUNCTION IF EXISTS notes_fts_update();
+DROP FUNCTION IF EXISTS contacts_fts_update();
+ALTER TABLE activities DROP COLUMN IF EXISTS fts_vec;
+ALTER TABLE notes DROP COLUMN IF EXISTS fts_vec;
+ALTER TABLE contacts DROP COLUMN IF EXISTS fts_vec;
+DROP TEXT SEARCH CONFIGURATION IF EXISTS simple_unaccent;

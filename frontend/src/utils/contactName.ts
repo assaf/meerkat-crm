@@ -5,6 +5,7 @@ interface ContactNameParts {
   lastname?: string | null;
   suffix?: string | null;
   nickname?: string | null;
+  organization?: string | null;
 }
 
 interface ContactNameOptions {
@@ -22,7 +23,7 @@ export function contactDisplayName(
   contact: ContactNameParts,
   { nickname = false, full = false }: ContactNameOptions = {}
 ): string {
-  return [
+  const name = [
     full ? contact.prefix : '',
     contact.firstname,
     nickname && contact.nickname?.trim() ? `"${contact.nickname.trim()}"` : '',
@@ -33,4 +34,7 @@ export function contactDisplayName(
     .map((part) => part?.trim())
     .filter(Boolean)
     .join(' ');
+  // Organization contacts may have no person name at all: show the
+  // organization instead of an empty name.
+  return name || contact.organization?.trim() || '';
 }

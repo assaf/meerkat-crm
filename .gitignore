@@ -87,3 +87,5 @@ CLAUDE.md
 BACKLOG.md
 fly.demo.toml
 fly.test.toml
+.vercel
+.env*

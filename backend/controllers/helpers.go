@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"meerkat/config"
+	"meerkat/database"
 	apperrors "meerkat/errors"
 	"regexp"
 	"strconv"
@@ -95,6 +96,44 @@ type PaginationParams struct {
 	Page   int
 	Limit  int
 	Offset int
+}
+
+// pgTsQuery mirrors ftsMatch for PostgreSQL: every word must match the start
+// of an indexed word, in any order. It returns a tsquery string using the
+// simple_unaccent configuration created by migration 41.
+func pgTsQuery(term string) (string, bool) {
+	if r := []rune(term); len(r) > maxSearchRunes {
+		term = string(r[:maxSearchRunes])
+	}
+	if phoneLike.MatchString(term) {
+		return "", false
+	}
+	for _, r := range term {
+		if unicode.In(r, unspacedScripts...) {
+			return "", false
+		}
+	}
+	words := strings.FieldsFunc(term, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if len(words) == 0 {
+		return "", false
+	}
+	if len(words) > maxSearchWords {
+		words = words[:maxSearchWords]
+	}
+	for i, w := range words {
+		words[i] = w + ":*"
+	}
+	return strings.Join(words, " & "), true
+}
+
+func isPostgres() bool { return database.IsPostgres() }
+
+// searchPattern is the LIKE pattern for a search term (see searchArg).
+func searchPattern(term string) string {
+	if r := []rune(term); len(r) > maxSearchRunes {
+		term = string(r[:maxSearchRunes])
+	}
+	return "%" + likeEscaper.Replace(term) + "%"
 }
 
 func currentUserID(c *gin.Context) (uint, bool) {

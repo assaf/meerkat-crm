@@ -107,6 +107,8 @@ func CreateContact(c *gin.Context) {
 		return
 	}
 
+	cfgCopy := currentConfig(c)
+	maybeFetchGravatar(c, &cfgCopy, &contact)
 	go services.TriggerWebhooks(db, currentConfig(c), userID, "contact.created", contact, middleware.RequestClock(c))
 	c.JSON(http.StatusCreated, gin.H{"message": "Contact created successfully", "contact": contact})
 }
@@ -122,6 +124,14 @@ func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string) *
 	args := []any{searchArg(searchTerm), sql.Named("user_id", userID)}
 
 	if match != "" {
+		if isPostgres() {
+			pgq, _ := pgTsQuery(searchTerm)
+			return query.Joins("JOIN (SELECT hit_id, MIN(hit_rank) AS hit_rank FROM ("+
+				"SELECT id AS hit_id, ts_rank(fts_vec, q) AS hit_rank FROM contacts, to_tsquery('simple_unaccent', @pgq) q WHERE fts_vec @@ q"+
+				" UNION ALL SELECT contact_id, NULL FROM relationships WHERE "+unlinkedRelationship+likeAny("relationships.name")+
+				") GROUP BY hit_id) AS hits ON hits.hit_id = contacts.id",
+				append(args, sql.Named("pgq", pgq))...)
+		}
 		// An inner join on a subquery that runs once: a LEFT JOIN or an OR would run the
 		// MATCH again for every contact (2 s instead of 2 ms on 20,000 contacts).
 		return query.Joins("JOIN (SELECT hit_id, MIN(hit_rank) AS hit_rank FROM ("+
@@ -131,11 +141,24 @@ func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string) *
 			append(args, sql.Named("match", match))...)
 	}
 	relationshipMatch := "EXISTS (SELECT 1 FROM relationships WHERE relationships.contact_id = contacts.id AND " + unlinkedRelationship + likeAny("relationships.name") + ")"
+	if isPostgres() {
+		cols := strings.ReplaceAll(likeAny("firstname", "lastname", "nickname",
+			"(firstname || ' ' || lastname)", "(nickname || ' ' || lastname)",
+			"email", "phone", "organization"), " LIKE ", " ILIKE ")
+		rel := strings.ReplaceAll(relationshipMatch, " LIKE ", " ILIKE ")
+		return query.Where(
+			cols+
+				" OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN emails IS JSON THEN emails::jsonb ELSE '[]'::jsonb END) elem WHERE elem->>'value' ILIKE @search ESCAPE '\\')"+
+				" OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN phones IS JSON THEN phones::jsonb ELSE '[]'::jsonb END) elem WHERE elem->>'value' ILIKE @search ESCAPE '\\')"+
+				" OR "+rel,
+			args...,
+		)
+	}
 	const jsonValue = "json_extract(json_each.value, '$.value')"
 	return query.Where(
 		likeAny("firstname", "lastname", "nickname",
 			"(firstname || ' ' || lastname)", "(nickname || ' ' || lastname)",
-			"email", "phone")+
+			"email", "phone", "organization")+
 			" OR (json_valid(emails) AND EXISTS (SELECT 1 FROM json_each(contacts.emails) WHERE "+likeAny(jsonValue)+"))"+
 			" OR (json_valid(phones) AND EXISTS (SELECT 1 FROM json_each(contacts.phones) WHERE "+likeAny(jsonValue)+"))"+
 			" OR "+relationshipMatch,
@@ -432,6 +455,8 @@ func UpdateContact(c *gin.Context) {
 		return
 	}
 
+	cfgCopy := currentConfig(c)
+	maybeFetchGravatar(c, &cfgCopy, &contact)
 	go services.TriggerWebhooks(db, currentConfig(c), userID, "contact.updated", contact, middleware.RequestClock(c))
 	c.JSON(http.StatusOK, contact)
 }

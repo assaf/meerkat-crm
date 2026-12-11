@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -73,6 +75,22 @@ func GetProfilePicture(c *gin.Context, cfg *config.Config) {
 		return
 	}
 
+	if photoStorageS3(cfg.S3Bucket) {
+		data, mod, err := getPhotoObject(c.Request.Context(), cfg.S3Bucket, contact.Photo)
+		if errors.Is(err, errPhotoNotFound) {
+			apperrors.AbortWithError(c, apperrors.ErrNotFound("Image"))
+			return
+		}
+		if err != nil {
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("read photo").WithError(err))
+			return
+		}
+		c.Header("ETag", fmt.Sprintf(`"%s-%x-%x"`, strings.TrimSuffix(contact.Photo, ".jpg"), len(data), mod.UnixNano()))
+		c.Header("Cache-Control", "private, max-age=31536000, immutable")
+		c.Data(http.StatusOK, "image/jpeg", data)
+		return
+	}
+
 	filePath := filepath.Join(cfg.ProfilePhotoDir, contact.Photo)
 	logger.FromContext(c).Debug().Str("file_path", filePath).Msg("Serving profile picture")
 
@@ -135,12 +153,13 @@ func AddPhotoToContact(c *gin.Context, cfg *config.Config) {
 			return
 		}
 
-		// Use validated upload directory from config
-		if err := os.MkdirAll(cfg.ProfilePhotoDir, os.ModePerm); err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to create upload directory").WithError(err))
-			return
+		if !photoStorageS3(cfg.S3Bucket) {
+			if err := os.MkdirAll(cfg.ProfilePhotoDir, os.ModePerm); err != nil {
+				apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to create upload directory").WithError(err))
+				return
+			}
 		}
-		photoPath, thumbnailPath, err := processAndSavePhoto(file, cfg.ProfilePhotoDir)
+		photoPath, thumbnailPath, err := processAndSavePhoto(c.Request.Context(), file, cfg)
 		if err != nil {
 			if errors.Is(err, errInvalidPhoto) {
 				apperrors.AbortWithError(c, apperrors.ErrValidation("Unsupported or damaged image. Use a JPEG, PNG or HEIC file"))
@@ -159,13 +178,21 @@ func AddPhotoToContact(c *gin.Context, cfg *config.Config) {
 			"photo": contact.Photo, "photo_thumbnail_file": contact.PhotoThumbnailFile, "photo_thumbnail": contact.LegacyThumbnail,
 		}).Error; err != nil {
 			// Clean up the newly saved files since the DB update failed
-			swap.Rollback(cfg.ProfilePhotoDir, &contact)
+			if photoStorageS3(cfg.S3Bucket) {
+				deletePhotoObjects(c.Request.Context(), cfg.S3Bucket, photoPath, thumbnailPath)
+			} else {
+				swap.Rollback(cfg.ProfilePhotoDir, &contact)
+			}
 			apperrors.AbortWithError(c, apperrors.ErrDatabase("update").WithError(err))
 			return
 		}
 
 		// Delete the old photo files after the db update
-		swap.Commit(cfg.ProfilePhotoDir)
+		if photoStorageS3(cfg.S3Bucket) {
+			deletePhotoObjects(c.Request.Context(), cfg.S3Bucket, swap.OldPhoto, swap.OldThumbnail)
+		} else {
+			swap.Commit(cfg.ProfilePhotoDir)
+		}
 
 		c.JSON(http.StatusOK, contact)
 		return
@@ -223,7 +250,11 @@ func RemovePhotoFromContact(c *gin.Context, cfg *config.Config) {
 		return
 	}
 
-	carddav.RemoveContactPhotoFiles(cfg.ProfilePhotoDir, old)
+	if photoStorageS3(cfg.S3Bucket) {
+		deletePhotoObjects(c.Request.Context(), cfg.S3Bucket, old.Photo, old.PhotoThumbnailFile)
+	} else {
+		carddav.RemoveContactPhotoFiles(cfg.ProfilePhotoDir, old)
+	}
 
 	c.JSON(http.StatusOK, contact)
 }
@@ -239,6 +270,22 @@ func serveThumbnail(c *gin.Context, cfg *config.Config, contact models.Contact) 
 	}
 	if strings.Contains(name, "..") || filepath.IsAbs(name) || strings.ContainsAny(name, `/\`) {
 		apperrors.AbortWithError(c, apperrors.ErrValidation("Invalid thumbnail path"))
+		return
+	}
+	if photoStorageS3(cfg.S3Bucket) {
+		data, mod, err := getPhotoObject(c.Request.Context(), cfg.S3Bucket, name)
+		if errors.Is(err, errPhotoNotFound) {
+			apperrors.AbortWithError(c, apperrors.ErrNotFound("Thumbnail"))
+			return
+		}
+		if err != nil {
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("read thumbnail").WithError(err))
+			return
+		}
+		c.Header("ETag", fmt.Sprintf(`"%s-%x-%x"`, strings.TrimSuffix(name, ".jpg"), len(data), mod.UnixNano()))
+		c.Header("Cache-Control", "private, max-age=31536000, immutable")
+		c.Header("Content-Type", "image/jpeg")
+		http.ServeContent(c.Writer, c.Request, "", mod, bytes.NewReader(data))
 		return
 	}
 	file, err := os.Open(filepath.Join(cfg.ProfilePhotoDir, name)) //nolint:gosec // name checked above, directory from config
@@ -285,7 +332,7 @@ func serveLegacyThumbnail(c *gin.Context, legacy string) {
 // errInvalidPhoto marks a processing failure caused by the uploaded file rather than the server.
 var errInvalidPhoto = errors.New("invalid photo")
 
-func processAndSavePhoto(file *multipart.FileHeader, uploadDir string) (string, string, error) {
+func processAndSavePhoto(ctx context.Context, file *multipart.FileHeader, cfg *config.Config) (string, string, error) {
 	img, err := decodeUploadedImage(file)
 	if err != nil {
 		return "", "", err
@@ -294,14 +341,15 @@ func processAndSavePhoto(file *multipart.FileHeader, uploadDir string) (string, 
 	// Crop to centered square if rectangular
 	img = cropToSquare(img)
 
+	return storeProcessedPhoto(ctx, cfg, img)
+}
+
+// storeProcessedPhoto encodes and stores a cropped image as the 400px photo
+// and its 48px thumbnail, on disk or in S3 per cfg.
+func storeProcessedPhoto(ctx context.Context, cfg *config.Config, img image.Image) (string, string, error) {
 	// Generate unique filename for full photo
 	baseFilename := uuid.New().String()
 	photoPath := baseFilename + "_photo.jpg" // Always save as JPG
-
-	// Create the output directory
-	if err := os.MkdirAll(uploadDir, os.ModePerm); err != nil {
-		return "", "", err
-	}
 
 	// Save the photo as JPG (max 400x400, only downscale)
 	const maxPhotoSize = 400
@@ -310,15 +358,35 @@ func processAndSavePhoto(file *multipart.FileHeader, uploadDir string) (string, 
 	if bounds.Dx() > maxPhotoSize || bounds.Dy() > maxPhotoSize {
 		photoImg = resize.Resize(maxPhotoSize, maxPhotoSize, img, resize.Lanczos3)
 	}
-	fullPhotoPath := filepath.Join(uploadDir, photoPath)
-	if err := saveImage(fullPhotoPath, photoImg); err != nil {
+	photoData, err := encodeImage(photoImg)
+	if err != nil {
 		return "", "", err
 	}
-
-	// Thumbnail (48x48) as a file next to the photo
+	thumbData, err := encodeImage(resize.Resize(48, 48, img, resize.Lanczos3))
+	if err != nil {
+		return "", "", err
+	}
 	thumbnailPath := baseFilename + "_thumb.jpg"
-	if err := saveImage(filepath.Join(uploadDir, thumbnailPath), resize.Resize(48, 48, img, resize.Lanczos3)); err != nil {
-		os.Remove(fullPhotoPath)
+
+	if photoStorageS3(cfg.S3Bucket) {
+		if err := putPhotoObject(ctx, cfg.S3Bucket, photoPath, photoData); err != nil {
+			return "", "", err
+		}
+		if err := putPhotoObject(ctx, cfg.S3Bucket, thumbnailPath, thumbData); err != nil {
+			deletePhotoObjects(ctx, cfg.S3Bucket, photoPath)
+			return "", "", err
+		}
+		return photoPath, thumbnailPath, nil
+	}
+
+	if err := os.MkdirAll(cfg.ProfilePhotoDir, os.ModePerm); err != nil {
+		return "", "", err
+	}
+	if err := os.WriteFile(filepath.Join(cfg.ProfilePhotoDir, photoPath), photoData, 0o644); err != nil {
+		return "", "", err
+	}
+	if err := os.WriteFile(filepath.Join(cfg.ProfilePhotoDir, thumbnailPath), thumbData, 0o644); err != nil {
+		os.Remove(filepath.Join(cfg.ProfilePhotoDir, photoPath))
 		return "", "", err
 	}
 
@@ -333,10 +401,14 @@ func decodeUploadedImage(file *multipart.FileHeader) (image.Image, error) {
 		return nil, err
 	}
 	defer src.Close()
+	return decodeImage(src)
+}
+
+func decodeImage(src io.ReadSeeker) (image.Image, error) {
 
 	// Detect the image format
 	buf := make([]byte, 512)
-	_, err = src.Read(buf)
+	_, err := src.Read(buf)
 	if errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("%w: empty file", errInvalidPhoto)
 	}
@@ -422,15 +494,20 @@ func cropToSquare(img image.Image) image.Image {
 	return cropped
 }
 
+func encodeImage(img image.Image) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 85}); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
 func saveImage(path string, img image.Image) error {
-	out, err := os.Create(path)
+	data, err := encodeImage(img)
 	if err != nil {
 		return err
 	}
-	defer out.Close()
-
-	// Always encode as JPEG
-	return jpeg.Encode(out, img, &jpeg.Options{Quality: 85})
+	return os.WriteFile(path, data, 0o644)
 }
 
 // ProxyImage fetches an image from a URL and returns it to the client.

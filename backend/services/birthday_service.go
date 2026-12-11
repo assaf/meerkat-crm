@@ -68,7 +68,7 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 			Type:           "contact",
 			Name:           name,
 			Birthday:       contact.Birthday,
-			PhotoThumbnail: models.ThumbnailURL(contact.ID, contact.PhotoThumbnailFile),
+			PhotoThumbnail: models.ContactThumbnailURL(contact),
 			ContactID:      contact.ID,
 		})
 	}
@@ -122,7 +122,7 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 			Type:                  "relationship",
 			Name:                  rel.Name,
 			Birthday:              rel.Birthday,
-			PhotoThumbnail:        models.ThumbnailURL(parentContact.ID, parentContact.PhotoThumbnailFile),
+			PhotoThumbnail:        models.ContactThumbnailURL(parentContact),
 			ContactID:             rel.ContactID,
 			RelationshipType:      rel.Type,
 			AssociatedContactName: parentName,

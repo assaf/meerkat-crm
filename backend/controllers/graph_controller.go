@@ -22,7 +22,7 @@ func GetGraph(c *gin.Context) {
 
 	// 1. Fetch all contacts (minimal fields for performance), excluding archived
 	var contacts []models.Contact
-	if err := db.Select("id", "firstname", "lastname", "photo_thumbnail_file", "circles").
+	if err := db.Select("id", "firstname", "lastname", "photo_thumbnail_file", "photo_thumbnail", "circles").
 		Where("user_id = ? AND archived = ?", userID, false).
 		Find(&contacts).Error; err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to fetch contacts").WithError(err))
@@ -59,7 +59,7 @@ func GetGraph(c *gin.Context) {
 			ID:             fmt.Sprintf("c-%d", contact.ID),
 			Type:           "contact",
 			Label:          label,
-			PhotoThumbnail: models.ThumbnailURL(contact.ID, contact.PhotoThumbnailFile),
+			PhotoThumbnail: models.ContactThumbnailURL(contact),
 			Circles:        contact.Circles,
 		})
 	}

@@ -77,7 +77,7 @@ function DashboardPage() {
       const uniqueMissingIds = Array.from(new Set(missingContactIds));
 
       if (uniqueMissingIds.length > 0) {
-        const minimalFields = ['ID', 'firstname', 'lastname', 'nickname', 'organization', 'email'];
+        const minimalFields = ['ID', 'firstname', 'lastname', 'nickname', 'organization', 'email', 'photo_thumbnail'];
         const fetchedContacts = await Promise.all(
           uniqueMissingIds.map(id => getContact(id, minimalFields).catch(() => null))
         );
@@ -376,6 +376,12 @@ function DashboardPage() {
                   >
                     <CardContent sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+                        {contact && (
+                          <Avatar src={thumbnailSrc(contact.photo_thumbnail)} sx={{ width: 40, height: 40 }}>
+                            {contactInitial(contact)}
+                          </Avatar>
+                        )}
+
                         <Box sx={{ flexGrow: 1 }}>
                           <Typography variant="body2" sx={{ fontWeight: 500 }}>
                             {reminder.message}

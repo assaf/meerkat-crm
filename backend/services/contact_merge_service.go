@@ -165,13 +165,13 @@ func fillDuplicateThumbnails(db *gorm.DB, userID uint, pairs []models.DuplicateP
 		return nil
 	}
 	var rows []models.Contact
-	if err := db.Select("id", "photo_thumbnail_file").Where("user_id = ? AND id IN ? AND photo_thumbnail_file <> ''", userID, slices.Collect(maps.Keys(ids))).
+	if err := db.Select("id", "photo_thumbnail_file", "photo_thumbnail").Where("user_id = ? AND id IN ?", userID, slices.Collect(maps.Keys(ids))).
 		Find(&rows).Error; err != nil {
 		return err
 	}
 	thumbnails := make(map[uint]string, len(rows))
 	for _, r := range rows {
-		thumbnails[r.ID] = models.ThumbnailURL(r.ID, r.PhotoThumbnailFile)
+		thumbnails[r.ID] = models.ContactThumbnailURL(r)
 	}
 	for i := range pairs {
 		for j := range pairs[i].Contacts {
@@ -220,8 +220,8 @@ func PreviewContactMerge(db *gorm.DB, userID, targetID, sourceID uint) (*models.
 	}
 
 	preview := &models.MergePreview{
-		Target:    models.ContactResponse{Contact: *target, PhotoThumbnail: models.ThumbnailURL(target.ID, target.PhotoThumbnailFile)},
-		Source:    models.ContactResponse{Contact: *source, PhotoThumbnail: models.ThumbnailURL(source.ID, source.PhotoThumbnailFile)},
+		Target:    models.ContactResponse{Contact: *target, PhotoThumbnail: models.ContactThumbnailURL(*target)},
+		Source:    models.ContactResponse{Contact: *source, PhotoThumbnail: models.ContactThumbnailURL(*source)},
 		Conflicts: MergeConflicts(target, source),
 	}
 	counts := []struct {
@@ -620,7 +620,7 @@ func duplicateSummary(c *models.Contact) models.DuplicateContactSummary {
 		Email:          c.Email,
 		Phone:          c.Phone,
 		Organization:   c.Organization,
-		PhotoThumbnail: models.ThumbnailURL(c.ID, c.PhotoThumbnailFile),
+		PhotoThumbnail: models.ContactThumbnailURL(*c),
 		Archived:       c.Archived,
 	}
 }

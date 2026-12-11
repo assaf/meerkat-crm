@@ -232,3 +232,22 @@ func TestContactSaveBlankScalarsRederivedFromCurrentEntry(t *testing.T) {
 		t.Errorf("expected scalars restored, got %q / %q", got.Organization, got.JobTitle)
 	}
 }
+
+func TestContactThumbnailURL(t *testing.T) {
+	tests := []struct {
+		name    string
+		contact Contact
+		want    string
+	}{
+		{"file wins", Contact{PhotoThumbnailFile: "abc_thumb.jpg", LegacyThumbnail: "data:image/jpeg;base64,x"}, "/api/v1/contacts/0/profile_picture?thumbnail=true&v=abc"},
+		{"legacy fallback", Contact{LegacyThumbnail: "data:image/jpeg;base64,x"}, "/api/v1/contacts/0/profile_picture?thumbnail=true&v=legacy-0"},
+		{"none", Contact{}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ContactThumbnailURL(tt.contact); got != tt.want {
+				t.Errorf("ContactThumbnailURL() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

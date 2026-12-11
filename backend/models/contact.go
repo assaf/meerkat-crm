@@ -60,6 +60,20 @@ func ThumbnailURL(contactID uint, file string) string {
 	return fmt.Sprintf("/api/v1/contacts/%d/profile_picture?thumbnail=true&v=%s", contactID, url.QueryEscape(version))
 }
 
+// ContactThumbnailURL is ThumbnailURL for a whole contact: contacts whose
+// thumbnail was never exported to a file still have the legacy base64 copy,
+// which the thumbnail endpoint serves when no file is named. Nothing writes
+// the legacy column anymore, so a stable version token is safe there.
+func ContactThumbnailURL(c Contact) string {
+	if c.PhotoThumbnailFile != "" {
+		return ThumbnailURL(c.ID, c.PhotoThumbnailFile)
+	}
+	if c.LegacyThumbnail != "" {
+		return fmt.Sprintf("/api/v1/contacts/%d/profile_picture?thumbnail=true&v=legacy-%d", c.ID, c.ID)
+	}
+	return ""
+}
+
 type Contact struct {
 	gorm.Model
 	UserID              uint                `gorm:"not null;index" json:"-"`

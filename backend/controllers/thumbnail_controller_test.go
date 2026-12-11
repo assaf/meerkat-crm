@@ -129,7 +129,8 @@ func TestListsCarryAThumbnailURLNotTheImage(t *testing.T) {
 				want := "/api/v1/contacts/" + strconv.Itoa(int(with.ID)) + "/profile_picture?thumbnail=true&v=11111111-2222-3333-4444-555555555555"
 				assert.Equal(t, want, url, q)
 			} else {
-				assert.Empty(t, url, q)
+				want := "/api/v1/contacts/" + strconv.Itoa(int(without.ID)) + "/profile_picture?thumbnail=true&v=legacy-" + strconv.Itoa(int(without.ID))
+				assert.Equal(t, want, url, q)
 			}
 		}
 	}

@@ -285,7 +285,7 @@ func GetContacts(c *gin.Context) {
 	for i, contact := range contacts {
 		contactResponses[i] = models.ContactResponse{
 			Contact:        contact,
-			PhotoThumbnail: models.ThumbnailURL(contact.ID, contact.PhotoThumbnailFile),
+			PhotoThumbnail: models.ContactThumbnailURL(contact),
 		}
 	}
 
@@ -306,7 +306,7 @@ func GetContactsRandom(c *gin.Context) {
 		return
 	}
 
-	var selectedFields = []string{"ID", "firstname", "lastname", "nickname", "circles", "photo_thumbnail_file", "organization", "email"}
+	var selectedFields = []string{"ID", "firstname", "lastname", "nickname", "circles", "photo_thumbnail", "organization", "email"}
 
 	var contacts []models.Contact
 	query := db.Model(&models.Contact{}).Where("user_id = ?", userID).Where("archived = ?", false).
@@ -331,7 +331,7 @@ func GetContactsRandom(c *gin.Context) {
 	for i, contact := range contacts {
 		contactResponses[i] = models.ContactResponse{
 			Contact:        contact,
-			PhotoThumbnail: models.ThumbnailURL(contact.ID, contact.PhotoThumbnailFile),
+			PhotoThumbnail: models.ContactThumbnailURL(contact),
 		}
 	}
 
@@ -538,18 +538,20 @@ func deleteContactPhotos(c *gin.Context, contact models.Contact) {
 	}
 }
 
-// thumbnailColumns maps the API field "photo_thumbnail" to the column that holds the
-// thumbnail's file name; the legacy base64 column is never selected by list queries.
-// The thumbnail URL needs the contact's ID, so ID is added when it was not requested.
+// thumbnailColumns maps the API field "photo_thumbnail" to the columns that hold the
+// thumbnail's file name and its legacy base64 copy (the latter is only checked for
+// presence when building the URL; it is never serialized). The thumbnail URL needs
+// the contact's ID, so ID is added when it was not requested.
 func thumbnailColumns(fields []string) []string {
-	out := make([]string, len(fields))
+	out := make([]string, 0, len(fields)+2)
 	hasThumbnail := false
-	for i, f := range fields {
+	for _, f := range fields {
 		if f == "photo_thumbnail" {
-			f = "photo_thumbnail_file"
+			out = append(out, "photo_thumbnail_file", "photo_thumbnail")
 			hasThumbnail = true
+			continue
 		}
-		out[i] = f
+		out = append(out, f)
 	}
 	if hasThumbnail && !slices.Contains(out, "ID") {
 		out = append(out, "ID")

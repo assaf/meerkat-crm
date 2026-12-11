@@ -81,6 +81,10 @@ func main() {
 		services.SyncContactsWithRateLimit(db, *cfg, clk)
 	}
 	schedule(s.Every(cfg.CardDAVSyncIntervalHours).Hours().Do(contactSyncTask))
+	// LinkedIn sync for newly added contacts (rate-limited via job lock to daily).
+	schedule(s.Every(1).Hour().Do(func() {
+		services.SyncLinkedInWithRateLimit(db, *cfg, clk)
+	}))
 	go s.StartBlocking()
 
 	r := app.Router

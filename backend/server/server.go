@@ -223,6 +223,7 @@ func RunDueTasks(app *App, now time.Time) {
 		if cfg.GravatarAvatarFetch {
 			controllers.BackfillGravatarAvatars(context.Background(), db, cfg)
 		}
+		services.SyncLinkedInWithRateLimit(db, *cfg, clk)
 	}
 
 	if now.In(cfg.GetReminderLocation()).Format("15:04") == cfg.ReminderTime {

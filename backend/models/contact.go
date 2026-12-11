@@ -87,6 +87,7 @@ type Contact struct {
 	Photo               string              `json:"photo"`                                                    // Path to the profile photo
 	PhotoThumbnailFile  string              `gorm:"column:photo_thumbnail_file;not null;default:''" json:"-"` // Name of the 48px thumbnail in the photo directory ("" = none)
 	LegacyThumbnail     string              `gorm:"column:photo_thumbnail" json:"-"`                          // Old base64 data URL column; nothing writes it, ExportLegacyThumbnails moves it into files at startup and it stays until a later migration drops it
+	LinkedinSyncedAt    *time.Time          `gorm:"column:linkedin_synced_at" json:"-"`                       // Last HarvestAPI LinkedIn sync attempt (nil = never; scheduled sync only processes nil)
 	Relationships       []Relationship      `gorm:"foreignKey:ContactID" json:"relationships"`                // Has many relationships
 	Address             string              `json:"address" validate:"max=500"`                               // Full address as a string
 	HowWeMet            string              `json:"how_we_met" validate:"max=1000"`                           // Text field

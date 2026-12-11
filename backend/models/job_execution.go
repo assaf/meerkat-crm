@@ -31,4 +31,7 @@ const (
 
 	// JobNameContactSync is the job name for the scheduled CardDAV contact sync job
 	JobNameContactSync = "carddav_contact_sync"
+
+	// JobNameLinkedinSync is the job name for the daily HarvestAPI LinkedIn sync job
+	JobNameLinkedinSync = "linkedin_sync"
 )

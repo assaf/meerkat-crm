@@ -55,6 +55,8 @@ type Config struct {
 	CardDAVEnabled           bool   // Enable CardDAV server for contact sync
 	CookieSecure             bool   // Set Secure flag on auth cookie (requires HTTPS)
 	GravatarAvatarFetch      bool   // Fetch a Gravatar by email when a contact has no photo
+	HarvestAPIKey            string // HarvestAPI key for the scheduled LinkedIn sync (empty = job disabled)
+	LinkedinSyncDailyLimit   int    // Max contacts the daily LinkedIn sync processes per run (LINKEDIN_SYNC_DAILY_LIMIT, default 25)
 	CookieDomain             string // Domain for auth cookie (empty = current domain only)
 	RegistrationDisabled     bool   // Disable new user registration
 	PasswordLoginDisabled    bool   // DISABLE_PASSWORD_LOGIN: SSO-only sign-in; only honored while OIDC is enabled (see PasswordLoginEnabled)
@@ -122,6 +124,8 @@ func LoadConfig() *Config {
 		CardDAVEnabled:          getBoolEnv("CARDDAV_ENABLED", false),
 		CookieSecure:            getBoolEnv("COOKIE_SECURE", false),
 		GravatarAvatarFetch:     getBoolEnv("GRAVATAR_AVATAR_FETCH", false),
+		HarvestAPIKey:           getEnv("HARVEST_API_KEY", ""),
+		LinkedinSyncDailyLimit:  getIntEnv("LINKEDIN_SYNC_DAILY_LIMIT", 25),
 		CookieDomain:            getEnv("COOKIE_DOMAIN", ""),
 		RegistrationDisabled:    getBoolEnv("DISABLE_REGISTRATION", false),
 		PasswordLoginDisabled:   getBoolEnv("DISABLE_PASSWORD_LOGIN", false),

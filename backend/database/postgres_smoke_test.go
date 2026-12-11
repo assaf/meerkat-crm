@@ -34,8 +34,8 @@ func TestPostgresLatestVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v != 43 {
-		t.Fatalf("latest postgres migration = %d, want 43", v)
+	if v != 44 {
+		t.Fatalf("latest postgres migration = %d, want 44", v)
 	}
 }
 

@@ -89,3 +89,4 @@ fly.demo.toml
 fly.test.toml
 .vercel
 .env*
+vercel.json

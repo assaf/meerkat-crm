@@ -228,6 +228,12 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 				if mapped[name] {
 					continue
 				}
+				// PRODID is a singleton: a card that passed through both a client
+				// (e.g. Apple) and Fastmail's Cyrus carries two, and Cyrus refuses
+				// to store a card with more than one.
+				if name == "PRODID" && len(fields) > 1 {
+					fields = fields[:1]
+				}
 				for _, field := range fields {
 					card.Add(name, &field)
 				}

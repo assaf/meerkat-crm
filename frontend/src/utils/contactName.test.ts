@@ -31,3 +31,11 @@ test('falls back to the organization when there is no person name', () => {
   expect(contactDisplayName({ firstname: '  ', organization: ' Acme Corp ' })).toBe('Acme Corp');
   expect(contactDisplayName({ firstname: 'Anna', organization: 'Acme Corp' })).toBe('Anna');
 });
+
+test('falls back to the email when there is no name or organization', () => {
+  expect(contactDisplayName({ email: 'jarett.dery@macerich.com' })).toBe('jarett.dery@macerich.com');
+  expect(contactDisplayName({ firstname: '  ', email: ' a@b.c ' })).toBe('a@b.c');
+  expect(contactDisplayName({ organization: 'Acme Corp', email: 'a@b.c' })).toBe('Acme Corp');
+  expect(contactDisplayName({ firstname: 'Anna', email: 'a@b.c' })).toBe('Anna');
+  expect(contactDisplayName({ email: '  ' })).toBe('');
+});

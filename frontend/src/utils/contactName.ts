@@ -6,6 +6,7 @@ interface ContactNameParts {
   suffix?: string | null;
   nickname?: string | null;
   organization?: string | null;
+  email?: string | null;
 }
 
 interface ContactNameOptions {
@@ -35,6 +36,7 @@ export function contactDisplayName(
     .filter(Boolean)
     .join(' ');
   // Organization contacts may have no person name at all: show the
-  // organization instead of an empty name.
-  return name || contact.organization?.trim() || '';
+  // organization instead of an empty name. A contact with neither (only an
+  // email address) shows the email rather than nothing.
+  return name || contact.organization?.trim() || contact.email?.trim() || '';
 }

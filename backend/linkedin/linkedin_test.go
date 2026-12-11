@@ -42,3 +42,22 @@ func TestPhotoURLShapes(t *testing.T) {
 		}
 	}
 }
+
+func TestDesiredEntriesDedupeAndFreelanceOrg(t *testing.T) {
+	fl := "Freelance"
+	p := &haProfile{Experience: []haExperience{
+		{CompanyName: "Intalio", Position: "CTO", StartDate: &haDate{Month: "Aug", Year: 1999}, EndDate: &haDate{Month: "Jul", Year: 2009}},
+		{CompanyName: "Intalio", Position: "Co-Founder & CTO", StartDate: &haDate{Month: "Aug", Year: 1999}, EndDate: &haDate{Month: "Jul", Year: 2009}},
+		{Position: "Freelance", EmploymentType: &fl, StartDate: &haDate{Month: "Jan", Year: 2022}, EndDate: &haDate{Month: "Dec", Year: 2023}},
+	}}
+	got := desiredEntries(p)
+	if len(got) != 2 {
+		t.Fatalf("entries=%d %+v", len(got), got)
+	}
+	if got[0].Title != "Co-Founder & CTO" {
+		t.Errorf("kept title=%q", got[0].Title)
+	}
+	if got[1].Org != "Freelance" {
+		t.Errorf("freelance org=%q", got[1].Org)
+	}
+}

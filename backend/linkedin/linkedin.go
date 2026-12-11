@@ -196,6 +196,9 @@ func desiredEntries(p *haProfile) []entry {
 		if e.EmploymentType != nil {
 			role = strings.TrimSpace(*e.EmploymentType)
 		}
+		if org == "" && (role == "Freelance" || role == "Self-employed") {
+			org = role
+		}
 		notes := strings.TrimSpace(e.Description)
 		if loc := strings.TrimSpace(e.Location); loc != "" {
 			if notes != "" {
@@ -206,6 +209,23 @@ func desiredEntries(p *haProfile) []entry {
 		}
 		out = append(out, entry{Org: org, Title: title, Role: role, Start: e.StartDate.String(), End: e.EndDate.String(), Notes: truncRunes(notes, 950)})
 	}
+	// Collapse duplicates the API sometimes emits for one role (e.g. a stale
+	// cached "CTO" alongside "Co-Founder & CTO" for the same Intalio stint):
+	// same org + dates keeps the fuller title.
+	seen := map[string]int{}
+	deduped := out[:0]
+	for _, e := range out {
+		key := norm(e.Org) + "|" + e.Start + "|" + e.End
+		if i, ok := seen[key]; ok {
+			if len(e.Title) > len(deduped[i].Title) {
+				deduped[i] = e
+			}
+			continue
+		}
+		seen[key] = len(deduped)
+		deduped = append(deduped, e)
+	}
+	out = deduped
 	return out
 }
 

@@ -76,18 +76,7 @@ func GetProfilePicture(c *gin.Context, cfg *config.Config) {
 	}
 
 	if photoStorageS3(cfg.S3Bucket) {
-		data, mod, err := getPhotoObject(c.Request.Context(), cfg.S3Bucket, contact.Photo)
-		if errors.Is(err, errPhotoNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Image"))
-			return
-		}
-		if err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("read photo").WithError(err))
-			return
-		}
-		c.Header("ETag", fmt.Sprintf(`"%s-%x-%x"`, strings.TrimSuffix(contact.Photo, ".jpg"), len(data), mod.UnixNano()))
-		c.Header("Cache-Control", "private, max-age=31536000, immutable")
-		c.Data(http.StatusOK, "image/jpeg", data)
+		redirectToStoredPhoto(c, cfg, contact.Photo, "Image", "read photo")
 		return
 	}
 
@@ -259,6 +248,27 @@ func RemovePhotoFromContact(c *gin.Context, cfg *config.Config) {
 	c.JSON(http.StatusOK, contact)
 }
 
+// redirectToStoredPhoto sends the browser to a short-lived presigned S3 URL
+// for a stored photo, aborting with the same errors the proxy path produced.
+// The redirect itself is never cached: presigned URLs expire in minutes.
+func redirectToStoredPhoto(c *gin.Context, cfg *config.Config, key, notFoundLabel, operation string) {
+	if err := headPhotoObject(c.Request.Context(), cfg.S3Bucket, key); err != nil {
+		if errors.Is(err, errPhotoNotFound) {
+			apperrors.AbortWithError(c, apperrors.ErrNotFound(notFoundLabel))
+			return
+		}
+		apperrors.AbortWithError(c, apperrors.ErrDatabase(operation).WithError(err))
+		return
+	}
+	url, err := presignPhotoObject(c.Request.Context(), cfg.S3Bucket, key)
+	if err != nil {
+		apperrors.AbortWithError(c, apperrors.ErrDatabase(operation).WithError(err))
+		return
+	}
+	c.Header("Cache-Control", "private, no-cache")
+	c.Redirect(http.StatusFound, url)
+}
+
 // serveThumbnail sends the thumbnail file with an ETag and a long private cache: the URL
 // carries the file's unique name (see models.ThumbnailURL), so a new picture is a new URL.
 // A contact whose thumbnail was not exported yet still gets the legacy database copy.
@@ -273,19 +283,7 @@ func serveThumbnail(c *gin.Context, cfg *config.Config, contact models.Contact) 
 		return
 	}
 	if photoStorageS3(cfg.S3Bucket) {
-		data, mod, err := getPhotoObject(c.Request.Context(), cfg.S3Bucket, name)
-		if errors.Is(err, errPhotoNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Thumbnail"))
-			return
-		}
-		if err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("read thumbnail").WithError(err))
-			return
-		}
-		c.Header("ETag", fmt.Sprintf(`"%s-%x-%x"`, strings.TrimSuffix(name, ".jpg"), len(data), mod.UnixNano()))
-		c.Header("Cache-Control", "private, max-age=31536000, immutable")
-		c.Header("Content-Type", "image/jpeg")
-		http.ServeContent(c.Writer, c.Request, "", mod, bytes.NewReader(data))
+		redirectToStoredPhoto(c, cfg, name, "Thumbnail", "read thumbnail")
 		return
 	}
 	file, err := os.Open(filepath.Join(cfg.ProfilePhotoDir, name)) //nolint:gosec // name checked above, directory from config

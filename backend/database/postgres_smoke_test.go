@@ -28,3 +28,34 @@ func TestInitDBPostgresSmoke(t *testing.T) {
 		t.Fatalf("expected at least 20 public tables, got %d", n)
 	}
 }
+
+func TestPostgresLatestVersion(t *testing.T) {
+	v, err := postgresLatestVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v != 43 {
+		t.Fatalf("latest postgres migration = %d, want 43", v)
+	}
+}
+
+// TestOpenPostgresSmoke exercises the serverless cold-start path against
+// DATABASE_URL when set: version check only, no migration setup.
+func TestOpenPostgresSmoke(t *testing.T) {
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		t.Skip("DATABASE_URL not set")
+	}
+	db, err := OpenPostgres(dsn)
+	if err != nil {
+		t.Fatalf("OpenPostgres: %v", err)
+	}
+	if !IsPostgres() {
+		t.Fatal("expected postgres dialect")
+	}
+	var n int
+	if err := db.Raw("SELECT count(*) FROM contacts").Scan(&n).Error; err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	t.Logf("contacts: %d", n)
+}

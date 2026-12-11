@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"sync"
 	"time"
@@ -102,29 +101,43 @@ func putPhotoObject(ctx context.Context, bucket, key string, data []byte) error 
 
 var errPhotoNotFound = errors.New("photo object not found")
 
-func getPhotoObject(ctx context.Context, bucket, key string) ([]byte, time.Time, error) {
+// headPhotoObject confirms an object exists without downloading it, so the
+// redirect path keeps the 404 behaviour of the old proxy path.
+func headPhotoObject(ctx context.Context, bucket, key string) error {
 	client, err := photoS3Client(ctx)
 	if err != nil {
-		return nil, time.Time{}, err
+		return err
 	}
-	out, err := client.GetObject(ctx, &s3.GetObjectInput{Bucket: &bucket, Key: &key})
+	_, err = client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &bucket, Key: &key})
 	if err != nil {
-		var noSuchKey *types.NoSuchKey
-		if errors.As(err, &noSuchKey) {
-			return nil, time.Time{}, errPhotoNotFound
+		var notFound *types.NotFound
+		if errors.As(err, &notFound) {
+			return errPhotoNotFound
 		}
-		return nil, time.Time{}, err
+		return err
 	}
-	defer out.Body.Close()
-	data, err := io.ReadAll(out.Body)
+	return nil
+}
+
+// presignPhotoObject returns a short-lived URL the browser fetches directly
+// from S3, keeping image bytes out of the serverless function. The response
+// cache header rides along because S3 serves these objects to the browser.
+func presignPhotoObject(ctx context.Context, bucket, key string) (string, error) {
+	client, err := photoS3Client(ctx)
 	if err != nil {
-		return nil, time.Time{}, err
+		return "", err
 	}
-	var mod time.Time
-	if out.LastModified != nil {
-		mod = *out.LastModified
+	req, err := s3.NewPresignClient(client).PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket:               &bucket,
+		Key:                  &key,
+		ResponseCacheControl: aws.String("private, max-age=31536000, immutable"),
+	}, func(o *s3.PresignOptions) {
+		o.Expires = 5 * time.Minute
+	})
+	if err != nil {
+		return "", err
 	}
-	return data, mod, nil
+	return req.URL, nil
 }
 
 func deletePhotoObjects(ctx context.Context, bucket string, keys ...string) {

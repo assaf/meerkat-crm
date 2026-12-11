@@ -41,14 +41,23 @@ type App struct {
 // DATABASE_URL is set, SQLite otherwise), runs migrations, and builds the
 // HTTP router with all middleware and routes registered.
 func Setup() (*App, error) {
+	serverless := os.Getenv("VERCEL") != ""
+	release := serverless || os.Getenv("GIN_MODE") == "release"
+	if release {
+		gin.SetMode(gin.ReleaseMode)
+	}
 	logLevel := os.Getenv("LOG_LEVEL")
 	if logLevel == "" {
 		logLevel = "info"
 	}
-	isPretty := os.Getenv("LOG_PRETTY")
-	prettyLog := isPretty == "true" || isPretty == "1"
-	if os.Getenv("GIN_MODE") != "release" {
+	prettyLog := false
+	switch os.Getenv("LOG_PRETTY") {
+	case "true", "1":
 		prettyLog = true
+	case "false", "0":
+		prettyLog = false
+	default:
+		prettyLog = !release
 	}
 	logger.InitLogger(logger.Config{Level: logLevel, Pretty: prettyLog})
 
@@ -74,7 +83,13 @@ func Setup() (*App, error) {
 
 	var db *gorm.DB
 	if os.Getenv("DATABASE_URL") != "" {
-		db, err = database.InitDBPostgres(os.Getenv("DATABASE_URL"))
+		if serverless {
+			// Cold-start path: one schema-version query instead of full
+			// migration setup; OpenPostgres migrates only if behind.
+			db, err = database.OpenPostgres(os.Getenv("DATABASE_URL"))
+		} else {
+			db, err = database.InitDBPostgres(os.Getenv("DATABASE_URL"))
+		}
 	} else {
 		db, err = database.InitDB(cfg.DBPath)
 	}

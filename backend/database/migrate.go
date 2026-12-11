@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
+	"io/fs"
 	"meerkat/logger"
+	"strconv"
 	"strings"
 	"time"
 
@@ -233,14 +235,46 @@ func RunPostgresMigrations(db *sql.DB) error {
 }
 
 // InitDBPostgres initializes the PostgreSQL connection and runs migrations.
-// The pool is kept tiny because on serverless platforms each function
-// instance opens its own pool against a pooled (PgBouncer) endpoint.
 func InitDBPostgres(dsn string) (*gorm.DB, error) {
 	dialect = "postgres"
+	if err := runPostgresMigrations(dsn); err != nil {
+		return nil, err
+	}
+	return openGORMPostgres(dsn)
+}
 
+// OpenPostgres opens the PostgreSQL connection without paying full migration
+// setup on every (serverless) cold start: it checks the applied schema
+// version with one query and only runs migrations when the database is
+// behind, dirty, or has no schema_migrations table yet.
+func OpenPostgres(dsn string) (*gorm.DB, error) {
+	dialect = "postgres"
+	db, err := openGORMPostgres(dsn)
+	if err != nil {
+		return nil, err
+	}
+	latest, err := postgresLatestVersion()
+	if err != nil {
+		return nil, err
+	}
+	var row struct {
+		Version int64
+		Dirty   bool
+	}
+	err = db.Raw("SELECT version, dirty FROM schema_migrations LIMIT 1").Scan(&row).Error
+	if err == nil && !row.Dirty && row.Version >= int64(latest) {
+		return db, nil
+	}
+	if err := runPostgresMigrations(dsn); err != nil {
+		return nil, err
+	}
+	return db, nil
+}
+
+func runPostgresMigrations(dsn string) error {
 	sqlDB, err := sql.Open("pgx", dsn)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open database: %w", err)
+		return fmt.Errorf("failed to open database: %w", err)
 	}
 	defer sqlDB.Close()
 
@@ -248,14 +282,42 @@ func InitDBPostgres(dsn string) (*gorm.DB, error) {
 	// SQLite COLLATE NOCASE columns). unaccent is created by migration 41.
 	for _, ext := range []string{"citext"} {
 		if _, err := sqlDB.Exec("CREATE EXTENSION IF NOT EXISTS " + ext); err != nil {
-			return nil, fmt.Errorf("failed to enable extension %s: %w", ext, err)
+			return fmt.Errorf("failed to enable extension %s: %w", ext, err)
 		}
 	}
+	return RunPostgresMigrations(sqlDB)
+}
 
-	if err := RunPostgresMigrations(sqlDB); err != nil {
-		return nil, fmt.Errorf("failed to run migrations: %w", err)
+func postgresLatestVersion() (uint, error) {
+	entries, err := fs.ReadDir(migrationsPostgresFS, "migrations_postgres")
+	if err != nil {
+		return 0, fmt.Errorf("reading postgres migrations: %w", err)
 	}
+	var latest uint
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".up.sql") {
+			continue
+		}
+		prefix, _, ok := strings.Cut(name, "_")
+		if !ok {
+			continue
+		}
+		v, err := strconv.ParseUint(prefix, 10, 32)
+		if err != nil {
+			return 0, fmt.Errorf("parsing migration %q: %w", name, err)
+		}
+		if uint(v) > latest {
+			latest = uint(v)
+		}
+	}
+	return latest, nil
+}
 
+// openGORMPostgres opens the pooled GORM connection. The pool is kept tiny
+// because on serverless platforms each function instance opens its own pool
+// against a pooled (PgBouncer) endpoint.
+func openGORMPostgres(dsn string) (*gorm.DB, error) {
 	db, err := gorm.Open(gormpostgres.Open(dsn), &gorm.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect with GORM: %w", err)
@@ -265,7 +327,6 @@ func InitDBPostgres(dsn string) (*gorm.DB, error) {
 		pooled.SetMaxIdleConns(2)
 		pooled.SetConnMaxLifetime(5 * time.Minute)
 	}
-
 	return db, nil
 }
 

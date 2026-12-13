@@ -39,9 +39,14 @@ func SyncLinkedIn(c *gin.Context) {
 		return
 	}
 
+	days := cfg.LinkedinFindWindowDays
+	if days <= 0 {
+		days = 7
+	}
+	cutoff := time.Now().UTC().Add(-time.Duration(days) * 24 * time.Hour)
 	var remaining int64
 	db.Model(&models.Contact{}).
-		Where("linkedin_synced_at IS NULL AND urls LIKE ?", "%linkedin.com/in/%").
+		Where("linkedin_synced_at IS NULL AND (urls LIKE ? OR created_at > ?)", "%linkedin.com/in/%", cutoff).
 		Count(&remaining)
 
 	processed := sum.Counts["synced"] + sum.Counts["no_entries"] + sum.Counts["not_found"]

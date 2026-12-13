@@ -147,6 +147,12 @@
     },
     "showArchived": "Show archived",
     "archived": "Archived",
+    "syncLinkedin": {
+      "button": "Sync new from LinkedIn",
+      "done": "Synced {{processed}} new contacts from LinkedIn",
+      "partial": "Synced {{processed}} new contacts from LinkedIn; {{remaining}} still pending",
+      "none": "No new contacts to sync from LinkedIn"
+    },
     "import": {
       "button": "Import",
       "title": "Import Contacts",

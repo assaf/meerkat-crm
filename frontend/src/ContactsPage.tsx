@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContacts } from './hooks/useContacts';
 import { getCircles, getContacts } from './api/contacts';
+import { syncNewContactsFromLinkedin } from './api/linkedin';
 import { getCurrentUser } from './api/admin';
 import { resolveEnabledFields, ContactFieldKey } from './contactFields';
 import AddContactDialog from './components/AddContactDialog';
@@ -26,12 +27,14 @@ import {
   Button,
   FormControlLabel,
   Switch,
-  Checkbox
+  Checkbox,
+  CircularProgress
 } from '@mui/material';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import EditIcon from '@mui/icons-material/Edit';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
+import SyncIcon from '@mui/icons-material/Sync';
 import CallMergeIcon from '@mui/icons-material/CallMerge';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import { contactDisplayName, contactInitial } from './utils/contactName';
@@ -57,6 +60,7 @@ export default function ContactsPage() {
   const [enabledFields, setEnabledFields] = useState<Set<ContactFieldKey>>(() => resolveEnabledFields(null));
   const [showArchived, setShowArchived] = useState(false);
   const [selfContactId, setSelfContactId] = useState<number | null>(null);
+  const [syncingLinkedin, setSyncingLinkedin] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [selectingAll, setSelectingAll] = useState(false);
@@ -113,6 +117,24 @@ export default function ContactsPage() {
 
   // Use custom hook for fetching contacts
   const { contacts, total: totalContacts, loading, error, refetch } = useContacts(contactParams);
+  const handleSyncLinkedin = async () => {
+    setSyncingLinkedin(true);
+    try {
+      const r = await syncNewContactsFromLinkedin();
+      if (r.processed === 0) {
+        showInfo(t('contacts.syncLinkedin.none'));
+      } else if (r.remaining > 0) {
+        showInfo(t('contacts.syncLinkedin.partial', { processed: r.processed, remaining: r.remaining }));
+      } else {
+        showSuccess(t('contacts.syncLinkedin.done', { processed: r.processed }));
+      }
+      if (r.processed > 0) refetch();
+    } catch (err) {
+      showError(getErrorMessage(err));
+    } finally {
+      setSyncingLinkedin(false);
+    }
+  };
 
   // A page past the end (the list shrank, e.g. after a bulk archive or a delete) shows
   // nothing although earlier pages have contacts: go to the last page there is.
@@ -330,6 +352,15 @@ export default function ContactsPage() {
             sx={{ whiteSpace: 'nowrap' }}
           >
             {t('contacts.duplicates.button')}
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={syncingLinkedin ? <CircularProgress size={16} /> : <SyncIcon />}
+            onClick={handleSyncLinkedin}
+            disabled={syncingLinkedin}
+            sx={{ whiteSpace: 'nowrap' }}
+          >
+            {t('contacts.syncLinkedin.button')}
           </Button>
           <Button
             variant="outlined"

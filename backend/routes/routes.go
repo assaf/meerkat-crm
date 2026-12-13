@@ -215,6 +215,7 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.DELETE("/carddav/connection", controllers.DeleteCardDAVConnection)
 			protected.POST("/carddav/discover", middleware.ValidateJSONMiddleware(&models.CardDAVDiscoverInput{}), controllers.DiscoverCardDAVAddressBooks)
 			protected.POST("/carddav/connection/sync", controllers.SyncCardDAVConnection)
+			protected.POST("/linkedin/sync", controllers.SyncLinkedIn)
 		}
 
 		// Admin routes (admin authentication required)

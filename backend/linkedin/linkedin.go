@@ -285,6 +285,9 @@ func SyncContacts(ctx context.Context, db *sql.DB, opts Options) (Summary, error
 	}
 	sum := Summary{Counts: map[string]int{}}
 	for _, c := range cands {
+		if ctx.Err() != nil {
+			break
+		}
 		profile, cost, ferr := fetchProfile(ctx, hc, opts.APIKey, c.slug, opts.FindEmail)
 		sum.Cost += cost
 		if ferr != nil {

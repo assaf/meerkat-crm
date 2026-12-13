@@ -25,33 +25,46 @@ func SyncLinkedInWithRateLimit(db *gorm.DB, cfg config.Config, clk clock.Clock) 
 	if cfg.HarvestAPIKey == "" {
 		return
 	}
-	acquired, err := acquireJobLock(db, models.JobNameLinkedinSync, 23*time.Hour, clk.Now())
+	sum, acquired, err := runLinkedInSync(context.Background(), db, cfg, clk, 23*time.Hour)
 	if err != nil {
-		logger.Error().Err(err).Msg("Error checking linkedin sync job lock")
+		logger.Error().Err(err).Msg("Error running linkedin sync")
 		return
 	}
 	if !acquired {
 		logger.Info().Msg("Skipping linkedin sync job - rate limited")
 		return
 	}
+	logger.Info().Int("synced", sum.Counts["synced"]).Int("not_found", sum.Counts["not_found"]).Float64("cost", sum.Cost).Msg("LinkedIn sync complete")
+}
 
+// RunLinkedInSyncNow runs one new-contacts LinkedIn sync immediately (manual
+// button trigger). The job lock is taken with no minimum interval, so a
+// second trigger while a sync is running reports started=false; a successful
+// manual run also resets the daily job's 23h timer.
+func RunLinkedInSyncNow(ctx context.Context, db *gorm.DB, cfg config.Config, clk clock.Clock) (linkedin.Summary, bool, error) {
+	return runLinkedInSync(ctx, db, cfg, clk, 0)
+}
+
+func runLinkedInSync(ctx context.Context, db *gorm.DB, cfg config.Config, clk clock.Clock, minInterval time.Duration) (linkedin.Summary, bool, error) {
+	acquired, err := acquireJobLock(db, models.JobNameLinkedinSync, minInterval, clk.Now())
+	if err != nil {
+		return linkedin.Summary{}, false, err
+	}
+	if !acquired {
+		return linkedin.Summary{}, false, nil
+	}
 	sqlDB, err := db.DB()
 	if err != nil {
-		logger.Error().Err(err).Msg("Error getting sql DB for linkedin sync")
-		return
+		_ = releaseJobLock(db, models.JobNameLinkedinSync, false, clk.Now())
+		return linkedin.Summary{}, true, err
 	}
-	sum, err := linkedin.SyncContacts(context.Background(), sqlDB, linkedin.Options{
+	sum, err := linkedin.SyncContacts(ctx, sqlDB, linkedin.Options{
 		APIKey: cfg.HarvestAPIKey,
 		Limit:  cfg.LinkedinSyncDailyLimit,
 		Apply:  true,
 	})
-	if err != nil {
-		logger.Error().Err(err).Msg("Error running linkedin sync")
-		_ = releaseJobLock(db, models.JobNameLinkedinSync, false, clk.Now())
-		return
-	}
-	if err := releaseJobLock(db, models.JobNameLinkedinSync, true, clk.Now()); err != nil {
+	if err := releaseJobLock(db, models.JobNameLinkedinSync, err == nil, clk.Now()); err != nil {
 		logger.Error().Err(err).Msg("Error releasing linkedin sync job lock")
 	}
-	logger.Info().Int("synced", sum.Counts["synced"]).Int("not_found", sum.Counts["not_found"]).Float64("cost", sum.Cost).Msg("LinkedIn sync complete")
+	return sum, true, err
 }

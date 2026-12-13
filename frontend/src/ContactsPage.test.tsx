@@ -5,12 +5,14 @@ import { SnackbarProvider } from './context/SnackbarContext';
 import { getContacts } from './api/contacts';
 import './i18n/config';
 import ContactsPage from './ContactsPage';
+import { syncNewContactsFromLinkedin } from './api/linkedin';
 import { useContacts } from './hooks/useContacts';
 
 vi.mock('./hooks/useContacts', () => ({
   useContacts: vi.fn(() => ({ contacts: [], total: 0, loading: false, error: null, refetch: vi.fn() })),
 }));
 vi.mock('./api/contacts', () => ({ getCircles: vi.fn(async () => []), getContacts: vi.fn() }));
+vi.mock('./api/linkedin', () => ({ syncNewContactsFromLinkedin: vi.fn() }));
 vi.mock('./api/admin', () => ({ getCurrentUser: vi.fn(async () => ({})) }));
 vi.mock('./components/AddContactDialog', () => ({ default: () => null }));
 vi.mock('./components/ImportContactsDialog', () => ({ default: () => null }));
@@ -252,4 +254,16 @@ test('a valid page with contacts is left alone', () => {
   mockList([contact(11, 'Kim')], 12);
   renderAt('/contacts?page=2');
   expect(lastParams()).toMatchObject({ page: 2 });
+});
+
+test('sync new from LinkedIn button triggers the sync and reports the count', async () => {
+  vi.mocked(syncNewContactsFromLinkedin).mockResolvedValue({
+    synced: 2, not_found: 0, no_entries: 0, fetch_failed: 0, processed: 2, remaining: 0, cost: 0.01,
+  });
+  renderAt('/contacts');
+
+  fireEvent.click(screen.getByRole('button', { name: /Sync new from LinkedIn/ }));
+
+  await waitFor(() => expect(syncNewContactsFromLinkedin).toHaveBeenCalledTimes(1));
+  expect(await screen.findByText('Synced 2 new contacts from LinkedIn')).toBeInTheDocument();
 });

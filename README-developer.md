@@ -34,6 +34,11 @@
 - Container defaults (`PORT`, `SQLITE_DB_PATH`, `PROFILE_PHOTO_DIR`) are set in the root [Dockerfile](Dockerfile); override via `.env` if needed. `PORT` is the backend's internal bind port (8081) — nginx listens on 8080, which is what's actually exposed from the container.
 - The frontend bundle is built with an empty `REACT_APP_API_URL` so it calls the API on relative paths; nginx (see [docker/nginx.conf](docker/nginx.conf)) proxies `/api`, `/health`, and `/carddav` to the backend on `127.0.0.1:8081`.
 
+**Dev stage (Docker, all integrations)**
+- `make dev-up` runs Meerkat built from the working tree plus Mailpit, Baikal and Radicale from [docker-compose.dev.yml](docker-compose.dev.yml), and seeds them: Meerkat on http://localhost:7400 (`demo` / `test_12345`), already connected to Baikal over CardDAV. Add servers with `PROFILES="carddav nextcloud immich tunnel"`; `make dev-reset` wipes it.
+- Every server is preconfigured (no install wizards) and reachable from Meerkat by service name, e.g. `http://baikal/dav.php`. `tunnel` gives a public HTTPS URL for testing a real iPhone or Android against Meerkat's CardDAV server.
+- Ports, logins, the phone setup and the Claude cloud session specifics (proxy-aware image build in [scripts/dev-stack/build-image.sh](scripts/dev-stack/build-image.sh)) are in [docs/development/dev-stack.md](docs/development/dev-stack.md).
+
 **Testing**
 - Backend Go tests (`go test ./...` or `make test`) spin up in-memory SQLite in helpers like [backend/controllers/activity_controller_test.go](backend/controllers/activity_controller_test.go); mirror that pattern for new suites.
 - Validation and middleware behavior has dedicated coverage in [backend/middleware/validation_test.go](backend/middleware/validation_test.go) and related files—extend these before touching shared validators.

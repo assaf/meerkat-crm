@@ -1,0 +1,212 @@
+# Meerkat CRM Docker Compose - local dev stage
+#
+# Meerkat built from your working tree plus the servers it integrates with, in one
+# network, for developing and manually testing integrations. Everything is
+# throwaway: credentials are fixed and public, and `make dev-reset` wipes it all.
+# Full guide: docs/development/dev-stack.md
+#
+# USAGE (or the Makefile shortcuts: make dev-up / dev-seed / dev-down / dev-reset):
+#   docker compose -f docker-compose.dev.yml --profile carddav up -d --build --wait
+#   scripts/dev-stack/seed.sh
+#   docker compose -f docker-compose.dev.yml --profile '*' down        # keep data
+#   docker compose -f docker-compose.dev.yml --profile '*' down -v     # wipe data
+#
+# Always on:   meerkat, mailpit, fixtures
+# Profiles:    carddav    Baikal + Radicale
+#              nextcloud  Nextcloud (heavy, ~1 GB image, slow first boot)
+#              immich     Immich server + Postgres + Valkey (no machine learning)
+#              tunnel     public HTTPS URL for Meerkat via a Cloudflare quick tunnel,
+#                         for a real iPhone/Android (see `make dev-tunnel-url`)
+#
+# Host ports (74xx, so the stack runs alongside the Vite/Go dev servers on 7300/8080,
+# docker-compose.test.yml and docker-compose.carddav-test.yml):
+#   7400 Meerkat   7401 Baikal   7402 Radicale   7403 Nextcloud   7404 Immich
+#   7425 Mailpit UI
+#
+# Inside the network Meerkat reaches the others by service name, which is what to
+# type into Meerkat's settings: http://baikal/dav.php, http://radicale:5232/,
+# http://nextcloud/remote.php/dav, http://immich-server:2283, http://fixtures/...
+
+name: meerkat-dev
+
+services:
+  meerkat:
+    image: meerkat-crm-dev:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      SQLITE_DB_PATH: /app/data/meerkat.db
+      PROFILE_PHOTO_DIR: /app/static/photos
+      # Fixed dev-only keys, public on purpose: this stack never holds real data
+      JWT_SECRET_KEY: QskoDL/Rv33sO7/cMabj1DPqbnEn6oJ03Gtw3JX9klU=
+      ENCRYPTION_KEY: mSUYfRfmz+LgjFhezsObjG6Eer1Ti3x8mBPcl4XJGY8=
+      FRONTEND_URL: "*"
+      CARDDAV_ENABLED: "true"
+      DISABLE_REGISTRATION: "false"
+      AUTH_RATE_LIMIT_BURST: "1000"
+      API_RATE_LIMIT_BURST: "10000"
+      LOG_LEVEL: ${MEERKAT_LOG_LEVEL:-debug}
+      # All outgoing mail lands in Mailpit (http://localhost:7425)
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM_EMAIL: meerkat@example.com
+    volumes:
+      - meerkat-data:/app/data
+      - meerkat-photos:/app/static/photos
+    ports:
+      - "7400:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "7425:8025"
+
+  # Static stand-in for a remote .ics feed and a Monica API (shared with the E2E suite)
+  fixtures:
+    image: nginx:1.29-alpine
+    volumes:
+      - ./frontend/e2e/fixture-server/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend/e2e/fixture-server/www:/usr/share/nginx/html:ro
+
+  # --- CardDAV servers -------------------------------------------------------
+
+  # sabre/dav based, Basic auth. Bootstrapped without the install wizard by
+  # docker/dev-stack/baikal/35-meerkat-dev-bootstrap.sh. Admin UI: admin / admin
+  baikal:
+    image: ckulka/baikal:0.10.1-nginx
+    profiles: [carddav]
+    environment:
+      BAIKAL_DEV_USER: testuser
+      BAIKAL_DEV_PASSWORD: testpass
+      BAIKAL_DEV_ADMIN_PASSWORD: admin
+    volumes:
+      - ./docker/dev-stack/baikal/35-meerkat-dev-bootstrap.sh:/docker-entrypoint.d/35-meerkat-dev-bootstrap.sh:ro
+      - baikal-config:/var/www/baikal/config
+      - baikal-data:/var/www/baikal/Specific
+    ports:
+      - "7401:80"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-o", "/dev/null", "-u", "testuser:testpass", "-X", "PROPFIND", "-H", "Depth: 0", "http://127.0.0.1/dav.php/addressbooks/testuser/default/"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  # Implements sync-collection REPORT (token sync, tombstones). Same users file
+  # as docker-compose.carddav-test.yml: testuser / testpass
+  radicale:
+    image: tomsquest/docker-radicale:latest
+    profiles: [carddav]
+    volumes:
+      - ./docker/radicale:/config:ro
+      - radicale-data:/data
+    ports:
+      - "7402:5232"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "-u", "testuser:testpass", "http://127.0.0.1:5232/"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      start_period: 3s
+
+  nextcloud:
+    image: nextcloud:31-apache
+    profiles: [nextcloud]
+    environment:
+      SQLITE_DATABASE: nextcloud
+      NEXTCLOUD_ADMIN_USER: testuser
+      NEXTCLOUD_ADMIN_PASSWORD: testpass
+      # `nextcloud` is the name Meerkat uses inside the network
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost 127.0.0.1 nextcloud
+      PHP_MEMORY_LIMIT: 512M
+    volumes:
+      - nextcloud-data:/var/www/html
+    ports:
+      - "7403:80"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1/status.php"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
+  # --- Immich ----------------------------------------------------------------
+  # Trimmed from Immich's official compose (v3): no machine-learning container,
+  # so no face/CLIP search, but uploads, albums and the API all work. The admin
+  # account and an API key are created by scripts/dev-stack/seed.sh.
+
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v3}
+    profiles: [immich]
+    environment:
+      DB_HOSTNAME: immich-db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE_NAME: immich
+      REDIS_HOSTNAME: immich-redis
+      IMMICH_MACHINE_LEARNING_ENABLED: "false"
+    volumes:
+      - immich-library:/data
+    ports:
+      - "7404:2283"
+    depends_on:
+      immich-db:
+        condition: service_healthy
+      immich-redis:
+        condition: service_healthy
+    healthcheck:
+      disable: false
+      start_period: 60s
+
+  immich-redis:
+    image: docker.io/valkey/valkey:9
+    profiles: [immich]
+    healthcheck:
+      test: redis-cli ping | grep -q PONG || exit 1
+      interval: 2s
+      retries: 15
+
+  immich-db:
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+    profiles: [immich]
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    volumes:
+      - immich-db:/var/lib/postgresql/data
+    shm_size: 128mb
+    healthcheck:
+      disable: false
+
+  # --- Public HTTPS for real devices ------------------------------------------
+  # A Cloudflare quick tunnel: no account, random https://*.trycloudflare.com URL
+  # that changes on every start. Print it with `make dev-tunnel-url`, then add it
+  # on the phone as a CardDAV account (docs/carddav.md). Anyone with the URL can
+  # reach this Meerkat, so only run it with dev data. Needs outbound access to
+  # Cloudflare, which a Claude cloud session does not have.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    command: tunnel --no-autoupdate --url http://meerkat:8080
+    depends_on:
+      meerkat:
+        condition: service_healthy
+
+volumes:
+  meerkat-data:
+  meerkat-photos:
+  baikal-config:
+  baikal-data:
+  radicale-data:
+  nextcloud-data:
+  immich-library:
+  immich-db:

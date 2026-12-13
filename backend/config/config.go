@@ -57,6 +57,7 @@ type Config struct {
 	GravatarAvatarFetch      bool   // Fetch a Gravatar by email when a contact has no photo
 	HarvestAPIKey            string // HarvestAPI key for the scheduled LinkedIn sync (empty = job disabled)
 	LinkedinSyncDailyLimit   int    // Max contacts the daily LinkedIn sync processes per run (LINKEDIN_SYNC_DAILY_LIMIT, default 25)
+	LinkedinFindWindowDays   int    // Days back the LinkedIn sync looks for URL-less new contacts (LINKEDIN_FIND_WINDOW_DAYS, default 7)
 	CookieDomain             string // Domain for auth cookie (empty = current domain only)
 	RegistrationDisabled     bool   // Disable new user registration
 	PasswordLoginDisabled    bool   // DISABLE_PASSWORD_LOGIN: SSO-only sign-in; only honored while OIDC is enabled (see PasswordLoginEnabled)
@@ -125,6 +126,7 @@ func LoadConfig() *Config {
 		CookieSecure:            getBoolEnv("COOKIE_SECURE", false),
 		GravatarAvatarFetch:     getBoolEnv("GRAVATAR_AVATAR_FETCH", false),
 		HarvestAPIKey:           getEnv("HARVEST_API_KEY", ""),
+		LinkedinFindWindowDays:  getIntEnv("LINKEDIN_FIND_WINDOW_DAYS", 7),
 		LinkedinSyncDailyLimit:  getIntEnv("LINKEDIN_SYNC_DAILY_LIMIT", 25),
 		CookieDomain:            getEnv("COOKIE_DOMAIN", ""),
 		RegistrationDisabled:    getBoolEnv("DISABLE_REGISTRATION", false),

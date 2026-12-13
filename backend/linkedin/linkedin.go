@@ -58,13 +58,14 @@ type haExperience struct {
 }
 
 type haProfile struct {
-	FirstName   string          `json:"firstName"`
-	LastName    string          `json:"lastName"`
-	Headline    string          `json:"headline"`
-	LinkedInURL string          `json:"linkedinUrl"`
-	Photo       json.RawMessage `json:"photo"`
-	Emails      []string        `json:"emails"`
-	Experience  []haExperience  `json:"experience"`
+	FirstName        string          `json:"firstName"`
+	PublicIdentifier string          `json:"publicIdentifier"`
+	LastName         string          `json:"lastName"`
+	Headline         string          `json:"headline"`
+	LinkedInURL      string          `json:"linkedinUrl"`
+	Photo            json.RawMessage `json:"photo"`
+	Emails           []string        `json:"emails"`
+	Experience       []haExperience  `json:"experience"`
 }
 
 func (p *haProfile) photoURL() string {
@@ -120,6 +121,91 @@ func fetchProfile(ctx context.Context, hc *http.Client, apiKey, slug string, fin
 		return nil, out.Cost, fmt.Errorf("%w: %s (status %d)", ErrProfileNotFound, slug, out.Status)
 	}
 	return out.Element, out.Cost, nil
+}
+
+// fetchProfileByEmail resolves a profile from a work email (best-effort live
+// search by HarvestAPI). An empty element (no confident match) is reported as
+// ErrProfileNotFound with the call cost still returned.
+func fetchProfileByEmail(ctx context.Context, hc *http.Client, apiKey string, c candidate) (*haProfile, float64, error) {
+	q := url.Values{"email": {c.email}}
+	if c.first != "" {
+		q.Set("firstName", c.first)
+	}
+	if c.last != "" {
+		q.Set("lastName", c.last)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.harvest-api.com/linkedin/profile-by-email?"+q.Encode(), nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("X-API-KEY", apiKey)
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, 0, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, 0, fmt.Errorf("harvestapi status %d: %s", resp.StatusCode, strings.TrimSpace(string(body))[:min(200, len(body))])
+	}
+	var out haResponse
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, 0, err
+	}
+	if out.Element == nil || out.Element.FirstName == "" {
+		return nil, out.Cost, fmt.Errorf("%w: email %s", ErrProfileNotFound, c.email)
+	}
+	return out.Element, out.Cost, nil
+}
+
+func profileNameMatches(p *haProfile, c candidate) bool {
+	return norm(p.FirstName+" "+p.LastName) == norm(c.first+" "+c.last)
+}
+
+// resolveCandidate finds a LinkedIn profile for a contact without a stored
+// profile URL: by email first (name-verified), else by name search with a
+// company/headline corroboration. A found profile's slug is persisted by
+// the caller so later syncs go direct.
+func resolveCandidate(ctx context.Context, hc *http.Client, opts Options, c candidate) (*haProfile, float64, error) {
+	if c.email != "" {
+		p, cost, err := fetchProfileByEmail(ctx, hc, opts.APIKey, c)
+		if err != nil {
+			return nil, cost, err
+		}
+		if !profileNameMatches(p, c) {
+			return nil, cost, fmt.Errorf("%w: email match %q does not match %q", ErrProfileNotFound, p.FirstName+" "+p.LastName, c.name)
+		}
+		return p, cost, nil
+	}
+	results, err := SearchProfiles(ctx, hc, opts.APIKey, c.name)
+	if err != nil {
+		return nil, 0, err
+	}
+	var slug string
+	if len(results) == 1 {
+		slug = results[0].PublicIdentifier
+	} else {
+		for _, r := range results {
+			if c.org != "" && strings.Contains(norm(r.Headline), norm(c.org)) {
+				slug = r.PublicIdentifier
+				break
+			}
+		}
+	}
+	if slug == "" {
+		return nil, 0, fmt.Errorf("%w: name search for %q", ErrProfileNotFound, c.name)
+	}
+	p, cost, err := fetchProfile(ctx, hc, opts.APIKey, slug, false)
+	if err != nil {
+		return nil, cost, err
+	}
+	if !profileNameMatches(p, c) {
+		return nil, cost, fmt.Errorf("%w: search match %q does not match %q", ErrProfileNotFound, p.FirstName+" "+p.LastName, c.name)
+	}
+	return p, cost, nil
 }
 
 // SearchResult is one profile-search candidate (used to re-resolve dead slugs;
@@ -242,12 +328,13 @@ type existingEntry struct {
 
 // Options controls a SyncContacts run.
 type Options struct {
-	APIKey    string
-	Limit     int            // max contacts; <=0 means no limit
-	Refresh   bool           // include already-synced contacts (default: only linkedin_synced_at IS NULL)
-	IDs       map[int64]bool // if set, only these contacts (overrides Refresh)
-	FindEmail bool
-	Apply     bool // false = dry-run plan only
+	APIKey         string
+	Limit          int            // max contacts; <=0 means no limit
+	Refresh        bool           // include already-synced contacts (default: only linkedin_synced_at IS NULL)
+	IDs            map[int64]bool // if set, only these contacts (overrides Refresh)
+	FindEmail      bool
+	FindWindowDays int  // days back to consider URL-less contacts for find-mode (default 7)
+	Apply          bool // false = dry-run plan only
 	// PhotoFunc stores a fetched profile photo for a contact. Nil skips photos
 	// (the scheduled job passes nil; the backfill command passes an S3 store).
 	PhotoFunc func(ctx context.Context, contactID int64, photoURL string) error
@@ -263,6 +350,9 @@ type candidate struct {
 	id       int64
 	userID   int64
 	name     string
+	first    string
+	last     string
+	urlsJSON string
 	email    string
 	photo    string
 	org      string
@@ -288,7 +378,21 @@ func SyncContacts(ctx context.Context, db *sql.DB, opts Options) (Summary, error
 		if ctx.Err() != nil {
 			break
 		}
-		profile, cost, ferr := fetchProfile(ctx, hc, opts.APIKey, c.slug, opts.FindEmail)
+		var profile *haProfile
+		var cost float64
+		var ferr error
+		if c.slug != "" {
+			profile, cost, ferr = fetchProfile(ctx, hc, opts.APIKey, c.slug, opts.FindEmail)
+		} else {
+			profile, cost, ferr = resolveCandidate(ctx, hc, opts, c)
+			if ferr == nil && profile.PublicIdentifier != "" {
+				if opts.Apply {
+					persistLinkedInURL(ctx, db, c, profile.PublicIdentifier)
+				} else {
+					fmt.Printf("contact %d (%s): would link linkedin.com/in/%s\n", c.id, c.name, profile.PublicIdentifier)
+				}
+			}
+		}
 		sum.Cost += cost
 		if ferr != nil {
 			if errors.Is(ferr, ErrProfileNotFound) {
@@ -319,15 +423,54 @@ func stampSynced(ctx context.Context, db *sql.DB, contactID int64) {
 	}
 }
 
+// persistLinkedInURL stores a resolved canonical profile URL on the contact
+// so later syncs fetch it directly instead of resolving again.
+func persistLinkedInURL(ctx context.Context, db *sql.DB, c candidate, slug string) {
+	var arr []map[string]any
+	if strings.TrimSpace(c.urlsJSON) != "" && c.urlsJSON != "null" {
+		if err := json.Unmarshal([]byte(c.urlsJSON), &arr); err != nil {
+			fmt.Printf("contact %d: urls parse failed: %v\n", c.id, err)
+			return
+		}
+	}
+	newURL := "https://www.linkedin.com/in/" + slug
+	for _, u := range arr {
+		if v, _ := u["value"].(string); strings.EqualFold(v, newURL) {
+			return
+		}
+	}
+	arr = append(arr, map[string]any{"type": "LinkedIn", "value": newURL})
+	encoded, err := json.Marshal(arr)
+	if err != nil {
+		fmt.Printf("contact %d: urls encode failed: %v\n", c.id, err)
+		return
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE contacts SET urls=$1, updated_at=NOW() WHERE id=$2", string(encoded), c.id); err != nil {
+		fmt.Printf("contact %d: persist linkedin url failed: %v\n", c.id, err)
+	}
+}
+
 func selectCandidates(ctx context.Context, db *sql.DB, opts Options) ([]candidate, error) {
-	query := "SELECT c.id, c.user_id, c.firstname, c.lastname, COALESCE(c.email,''), COALESCE(c.photo,''), COALESCE(c.organization,''), COALESCE(c.job_title,''), c.urls, " +
+	query := "SELECT c.id, c.user_id, c.firstname, c.lastname, COALESCE(c.email,''), COALESCE(c.photo,''), COALESCE(c.organization,''), COALESCE(c.job_title,''), COALESCE(c.urls,'[]'), " +
 		"(SELECT count(*) FROM employment_histories e WHERE e.contact_id = c.id) FROM contacts c " +
-		"WHERE c.deleted_at IS NULL AND c.urls ILIKE '%linkedin.com/in/%'"
+		"WHERE c.deleted_at IS NULL"
+	var args []any
 	if opts.IDs == nil && !opts.Refresh {
-		query += " AND c.linkedin_synced_at IS NULL"
+		// New-contacts mode: unstamped contacts with a profile URL, plus
+		// recently created URL-less contacts resolved by email/search.
+		days := opts.FindWindowDays
+		if days <= 0 {
+			days = 7
+		}
+		cutoff := time.Now().UTC().Add(-time.Duration(days) * 24 * time.Hour).Format("2006-01-02 15:04:05")
+		query += " AND c.linkedin_synced_at IS NULL AND (c.urls LIKE ? OR c.created_at > ?)"
+		args = append(args, "%linkedin.com/in/%", cutoff)
+	} else if opts.IDs == nil {
+		query += " AND c.urls LIKE ?"
+		args = append(args, "%linkedin.com/in/%")
 	}
 	query += " ORDER BY c.id"
-	rows, err := db.QueryContext(ctx, query)
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -340,6 +483,9 @@ func selectCandidates(ctx context.Context, db *sql.DB, opts Options) ([]candidat
 			return nil, err
 		}
 		c.name = strings.TrimSpace(first + " " + last)
+		c.first = first
+		c.last = last
+		c.urlsJSON = urlsJSON
 		var urls []struct {
 			Value string `json:"value"`
 		}
@@ -353,7 +499,7 @@ func selectCandidates(ctx context.Context, db *sql.DB, opts Options) ([]candidat
 				break
 			}
 		}
-		if slug == "" {
+		if slug == "" && opts.Refresh && opts.IDs == nil {
 			continue
 		}
 		c.slug = slug

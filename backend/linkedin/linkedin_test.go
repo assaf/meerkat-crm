@@ -61,3 +61,16 @@ func TestDesiredEntriesDedupeAndFreelanceOrg(t *testing.T) {
 		t.Errorf("freelance org=%q", got[1].Org)
 	}
 }
+
+func TestProfileNameMatches(t *testing.T) {
+	c := candidate{first: "Peter", last: "Zotto", name: "Peter Zotto"}
+	if !profileNameMatches(&haProfile{FirstName: "Peter", LastName: "Zotto"}, c) {
+		t.Error("exact name should match")
+	}
+	if profileNameMatches(&haProfile{FirstName: "Peter", LastName: "Smith"}, c) {
+		t.Error("different last name must not match")
+	}
+	if profileNameMatches(&haProfile{}, c) {
+		t.Error("empty profile must not match")
+	}
+}

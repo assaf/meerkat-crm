@@ -59,9 +59,10 @@ func runLinkedInSync(ctx context.Context, db *gorm.DB, cfg config.Config, clk cl
 		return linkedin.Summary{}, true, err
 	}
 	sum, err := linkedin.SyncContacts(ctx, sqlDB, linkedin.Options{
-		APIKey: cfg.HarvestAPIKey,
-		Limit:  cfg.LinkedinSyncDailyLimit,
-		Apply:  true,
+		APIKey:         cfg.HarvestAPIKey,
+		Limit:          cfg.LinkedinSyncDailyLimit,
+		FindWindowDays: cfg.LinkedinFindWindowDays,
+		Apply:          true,
 	})
 	if err := releaseJobLock(db, models.JobNameLinkedinSync, err == nil, clk.Now()); err != nil {
 		logger.Error().Err(err).Msg("Error releasing linkedin sync job lock")

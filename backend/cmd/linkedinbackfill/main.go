@@ -155,6 +155,7 @@ func main() {
 	limit := flag.Int("limit", 25, "max contacts to process")
 	refresh := flag.Bool("refresh", false, "include already-synced contacts")
 	findEmail := flag.Bool("find-email", false, "ask HarvestAPI to resolve emails (extra cost)")
+	findWindowDays := flag.Int("find-window-days", 7, "days back to look for URL-less new contacts")
 	idsFlag := flag.String("ids", "", "comma-separated contact ids (overrides selection)")
 	search := flag.String("search", "", "print profile-search candidates for this name and exit")
 	flag.Parse()
@@ -208,13 +209,14 @@ func main() {
 	}
 
 	sum, err := linkedin.SyncContacts(ctx, db, linkedin.Options{
-		APIKey:    apiKey,
-		Limit:     *limit,
-		Refresh:   *refresh,
-		IDs:       ids,
-		FindEmail: *findEmail,
-		Apply:     apply,
-		PhotoFunc: photoFunc,
+		APIKey:         apiKey,
+		Limit:          *limit,
+		Refresh:        *refresh,
+		IDs:            ids,
+		FindEmail:      *findEmail,
+		FindWindowDays: *findWindowDays,
+		Apply:          apply,
+		PhotoFunc:      photoFunc,
 	})
 	if err != nil {
 		log.Fatalf("sync: %v", err)

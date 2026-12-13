@@ -450,10 +450,24 @@ func persistLinkedInURL(ctx context.Context, db *sql.DB, c candidate, slug strin
 	}
 }
 
+// isPostgresDB reports whether db is backed by pgx (vs the SQLite driver),
+// whose placeholder style differs ($1.. vs ?). The database package's
+// dialect global is not set on every path (e.g. this package used from the
+// backfill command), so inspect the driver directly.
+func isPostgresDB(db *sql.DB) bool {
+	t := fmt.Sprintf("%T", db.Driver())
+	return strings.Contains(t, "stdlib") || strings.Contains(t, "pgx")
+}
+
 func selectCandidates(ctx context.Context, db *sql.DB, opts Options) ([]candidate, error) {
 	query := "SELECT c.id, c.user_id, c.firstname, c.lastname, COALESCE(c.email,''), COALESCE(c.photo,''), COALESCE(c.organization,''), COALESCE(c.job_title,''), COALESCE(c.urls,'[]'), " +
 		"(SELECT count(*) FROM employment_histories e WHERE e.contact_id = c.id) FROM contacts c " +
 		"WHERE c.deleted_at IS NULL"
+	// database/sql placeholders differ by driver: pgx wants $1.. and SQLite ?.
+	p1, p2 := "?", "?"
+	if isPostgresDB(db) {
+		p1, p2 = "$1", "$2"
+	}
 	var args []any
 	if opts.IDs == nil && !opts.Refresh {
 		// New-contacts mode: unstamped contacts with a profile URL, plus
@@ -462,11 +476,11 @@ func selectCandidates(ctx context.Context, db *sql.DB, opts Options) ([]candidat
 		if days <= 0 {
 			days = 7
 		}
-		cutoff := time.Now().UTC().Add(-time.Duration(days) * 24 * time.Hour).Format("2006-01-02 15:04:05")
-		query += " AND c.linkedin_synced_at IS NULL AND (c.urls LIKE ? OR c.created_at > ?)"
+		cutoff := time.Now().UTC().Add(-time.Duration(days) * 24 * time.Hour)
+		query += " AND c.linkedin_synced_at IS NULL AND (c.urls LIKE " + p1 + " OR c.created_at > " + p2 + ")"
 		args = append(args, "%linkedin.com/in/%", cutoff)
 	} else if opts.IDs == nil {
-		query += " AND c.urls LIKE ?"
+		query += " AND c.urls LIKE " + p1
 		args = append(args, "%linkedin.com/in/%")
 	}
 	query += " ORDER BY c.id"

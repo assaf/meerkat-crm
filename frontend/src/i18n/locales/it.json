@@ -322,6 +322,12 @@
       "success_one": "{{count}} contatto aggiornato",
       "success_other": "{{count}} contatti aggiornati",
       "noneChanged": "Nessuna modifica necessaria: i contatti selezionati avevano già questi valori"
+    },
+    "syncLinkedin": {
+      "button": "Sincronizza nuovi contatti da LinkedIn",
+      "done": "{{processed}} nuovi contatti sincronizzati da LinkedIn",
+      "none": "Nessun nuovo contatto da LinkedIn",
+      "partial": "{{processed}} sincronizzati, {{remaining}} rimanenti"
     }
   },
   "timeline": {
@@ -987,7 +993,12 @@
     "endDateHelp": "Lasciare vuoto se è il lavoro attuale",
     "notes": "Note",
     "unknownDate": "Sconosciuta",
-    "present": "Presente"
+    "present": "Presente",
+    "dateFormatsMonthYear": {
+      "eu": "MM.YYYY",
+      "us": "MM/YYYY",
+      "iso": "YYYY-MM"
+    }
   },
   "relationships": {
     "title": "Rapporti",
@@ -1055,6 +1066,11 @@
       "cat": "Gatto",
       "pet": "Animale domestico",
       "other": "Altro"
+    },
+    "dateFormatsMonthYear": {
+      "eu": "MM.YYYY",
+      "us": "MM/YYYY",
+      "iso": "YYYY-MM"
     }
   },
   "apiTokens": {
@@ -1138,5 +1154,9 @@
     "detailsTitle": "Dettagli dell'errore (solo in sviluppo)",
     "error": "Errore:",
     "componentStack": "Stack dei componenti:"
+  },
+  "dateField": {
+    "chooseDate": "Scegli data",
+    "clearDate": "Cancella data"
   }
 }

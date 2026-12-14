@@ -987,7 +987,12 @@
     "endDateHelp": "Leave blank if this is the current job",
     "notes": "Notes",
     "unknownDate": "Unknown",
-    "present": "Present"
+    "present": "Present",
+    "dateFormatsMonthYear": {
+      "eu": "MM.YYYY",
+      "us": "MM/YYYY",
+      "iso": "YYYY-MM"
+    }
   },
   "relationships": {
     "title": "Relationships",
@@ -1055,6 +1060,11 @@
       "cat": "Cat",
       "pet": "Pet",
       "other": "Other"
+    },
+    "dateFormatsMonthYear": {
+      "eu": "MM.YYYY",
+      "us": "MM/YYYY",
+      "iso": "YYYY-MM"
     }
   },
   "apiTokens": {
@@ -1138,5 +1148,9 @@
     "detailsTitle": "Error Details (Development Only)",
     "error": "Error:",
     "componentStack": "Component Stack:"
+  },
+  "dateField": {
+    "chooseDate": "Choose date",
+    "clearDate": "Clear date"
   }
 }

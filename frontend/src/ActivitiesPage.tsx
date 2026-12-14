@@ -34,6 +34,7 @@ import AddActivityDialog from './components/AddActivityDialog';
 import EditTimelineItemDialog from './components/EditTimelineItemDialog';
 import { ListSkeleton } from './components/LoadingSkeletons';
 import { useDateFormat } from './DateFormatProvider';
+import DateField from './components/DateField';
 import { useSnackbar } from './context/SnackbarContext';
 import { handleError } from './utils/errorHandler';
 import { contactDisplayName } from './utils/contactName';
@@ -43,7 +44,7 @@ import { now } from './utils/now';
 const ActivitiesPage: React.FC = () => {
   const { t } = useTranslation();
   const { showError } = useSnackbar();
-  const { formatDate, parseDateInput, autoFormatDateInput, getDatePlaceholder } = useDateFormat();
+  const { formatDate, parseDateInput, autoFormatDateInput } = useDateFormat();
 
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput, 400);
@@ -271,24 +272,8 @@ const ActivitiesPage: React.FC = () => {
             variant="outlined"
             sx={{ flex: 1, minWidth: 200 }}
           />
-          <TextField
-            size="small"
-            label={t('activities.fromDate')}
-            placeholder={getDatePlaceholder()}
-            value={fromDateInput}
-            onChange={(e) => handleFromDateChange(e.target.value)}
-            variant="outlined"
-            sx={{ width: 160 }}
-          />
-          <TextField
-            size="small"
-            label={t('activities.toDate')}
-            placeholder={getDatePlaceholder()}
-            value={toDateInput}
-            onChange={(e) => handleToDateChange(e.target.value)}
-            variant="outlined"
-            sx={{ width: 160 }}
-          />
+          <DateField size="small" label={t('activities.fromDate')} value={fromDateInput} onChange={handleFromDateChange} fullWidth={false} sx={{ width: 160 }} />
+          <DateField size="small" label={t('activities.toDate')} value={toDateInput} onChange={handleToDateChange} fullWidth={false} sx={{ width: 160 }} />
         </Box>
       </Paper>
 

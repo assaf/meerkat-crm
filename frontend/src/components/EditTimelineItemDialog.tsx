@@ -14,7 +14,7 @@ import AppDialog from './AppDialog';
 import { useConfirm } from './ConfirmDialog';
 import { useContactSearch } from '../hooks/useContactSearch';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { useDateFormat } from '../DateFormatProvider';
+import DateField from './DateField';
 import { contactDisplayName } from '../utils/contactName';
 import { ImageChange } from '../api/itemImages';
 import ImageAttachmentField from './ImageAttachmentField';
@@ -57,7 +57,6 @@ export default function EditTimelineItemDialog({
   dateError
 }: EditTimelineItemDialogProps) {
   const { t } = useTranslation();
-  const { autoFormatDateInput, getDatePlaceholder } = useDateFormat();
   const { confirm, confirmDialog } = useConfirm();
   const participantSearch = useContactSearch(open && type === 'activity');
   // Selected participants stay in the list even when the current search does not match them.
@@ -96,15 +95,7 @@ export default function EditTimelineItemDialog({
               placeholder={t('noteDialog.contentPlaceholder')}
               autoFocus
             />
-            <TextField
-              fullWidth
-              value={values.noteDate || ''}
-              onChange={(e) => onChange({ ...values, noteDate: autoFormatDateInput(e.target.value, values.noteDate || '') })}
-              label={t('noteDialog.date')}
-              placeholder={getDatePlaceholder()}
-              error={!!dateError}
-              helperText={dateError}
-            />
+            <DateField fullWidth value={values.noteDate || ''} onChange={(v) => onChange({ ...values, noteDate: v })} label={t('noteDialog.date')} error={!!dateError} helperText={dateError} />
             <ImageAttachmentField
               type="notes"
               id={values.itemId}
@@ -137,15 +128,7 @@ export default function EditTimelineItemDialog({
               onChange={(e) => onChange({ ...values, activityLocation: e.target.value })}
               label={t('activityDialog.location')}
             />
-            <TextField
-              fullWidth
-              value={values.activityDate || ''}
-              onChange={(e) => onChange({ ...values, activityDate: autoFormatDateInput(e.target.value, values.activityDate || '') })}
-              label={t('activityDialog.date')}
-              placeholder={getDatePlaceholder()}
-              error={!!dateError}
-              helperText={dateError}
-            />
+            <DateField fullWidth value={values.activityDate || ''} onChange={(v) => onChange({ ...values, activityDate: v })} label={t('activityDialog.date')} error={!!dateError} helperText={dateError} />
             <Autocomplete
               multiple
               options={participantOptions}

@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Contact, getContact } from '../api/contacts';
 import { useContactSearch } from '../hooks/useContactSearch';
 import { useDateFormat } from '../DateFormatProvider';
+import DateField from './DateField';
 import { todayISO } from '../utils/today';
 import { contactDisplayName } from '../utils/contactName';
 import ImageAttachmentField from './ImageAttachmentField';
@@ -39,7 +40,7 @@ export default function AddActivityDialog({
   preselectedContactId,
 }: AddActivityDialogProps) {
   const { t } = useTranslation();
-  const { formatDate, parseDateInput, autoFormatDateInput, getDatePlaceholder } = useDateFormat();
+  const { formatDate, parseDateInput } = useDateFormat();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
@@ -168,14 +169,7 @@ export default function AddActivityDialog({
             fullWidth
           />
           
-          <TextField
-            label={t('activityDialog.date')}
-            placeholder={getDatePlaceholder()}
-            value={date}
-            onChange={(e) => setDate(autoFormatDateInput(e.target.value, date))}
-            fullWidth
-            required
-          />
+          <DateField label={t('activityDialog.date')} value={date} onChange={setDate} fullWidth required />
           
           <Autocomplete
             multiple

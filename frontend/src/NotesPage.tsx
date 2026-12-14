@@ -33,13 +33,14 @@ import AddNoteDialog from './components/AddNoteDialog';
 import EditTimelineItemDialog from './components/EditTimelineItemDialog';
 import { handleError } from './utils/errorHandler';
 import { useDateFormat } from './DateFormatProvider';
+import DateField from './components/DateField';
 import { useSnackbar } from './context/SnackbarContext';
 import { now } from './utils/now';
 
 const NotesPage: React.FC = () => {
   const { t } = useTranslation();
   const { showError } = useSnackbar();
-  const { formatDate, parseDateInput, autoFormatDateInput, getDatePlaceholder } = useDateFormat();
+  const { formatDate, parseDateInput, autoFormatDateInput } = useDateFormat();
   const [searchInput, setSearchInput] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput, 400);
   const [page, setPage] = useState(1);
@@ -236,24 +237,8 @@ const NotesPage: React.FC = () => {
             variant="outlined"
             sx={{ flex: 1, minWidth: 200 }}
           />
-          <TextField
-            size="small"
-            label={t('notes.fromDate')}
-            placeholder={getDatePlaceholder()}
-            value={fromDateInput}
-            onChange={(e) => handleFromDateChange(e.target.value)}
-            variant="outlined"
-            sx={{ width: 160 }}
-          />
-          <TextField
-            size="small"
-            label={t('notes.toDate')}
-            placeholder={getDatePlaceholder()}
-            value={toDateInput}
-            onChange={(e) => handleToDateChange(e.target.value)}
-            variant="outlined"
-            sx={{ width: 160 }}
-          />
+          <DateField size="small" label={t('notes.fromDate')} value={fromDateInput} onChange={handleFromDateChange} fullWidth={false} sx={{ width: 160 }} />
+          <DateField size="small" label={t('notes.toDate')} value={toDateInput} onChange={handleToDateChange} fullWidth={false} sx={{ width: 160 }} />
         </Box>
       </Paper>
 

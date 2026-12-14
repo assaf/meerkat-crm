@@ -17,6 +17,7 @@ import AppDialog from './AppDialog';
 import { Reminder, ReminderFormData } from '../api/reminders';
 import { getErrorMessage } from '../utils/errorHandler';
 import { useDateFormat } from '../DateFormatProvider';
+import DateField from './DateField';
 import { now } from '../utils/now';
 
 interface InitialReminderValues {
@@ -42,7 +43,7 @@ export default function ReminderDialog({
   initialValues
 }: ReminderDialogProps) {
   const { t } = useTranslation();
-  const { formatDate, parseDateInput, autoFormatDateInput, getDatePlaceholder } = useDateFormat();
+  const { formatDate, parseDateInput } = useDateFormat();
   const [message, setMessage] = useState('');
   const [byMail, setByMail] = useState(true);
   const [remindAtInput, setRemindAtInput] = useState('');
@@ -177,14 +178,7 @@ export default function ReminderDialog({
             ))}
           </TextField>
 
-          <TextField
-            label={t('reminders.date')}
-            placeholder={getDatePlaceholder()}
-            value={remindAtInput}
-            onChange={(e) => setRemindAtInput(autoFormatDateInput(e.target.value, remindAtInput))}
-            required
-            fullWidth
-          />
+          <DateField label={t('reminders.date')} value={remindAtInput} onChange={setRemindAtInput} required fullWidth />
 
           {recurrence !== 'once' && (
             <FormControlLabel

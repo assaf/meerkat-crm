@@ -322,6 +322,12 @@
       "success_one": "{{count}} Kontakt aktualisiert",
       "success_other": "{{count}} Kontakte aktualisiert",
       "noneChanged": "Keine Änderung nötig: Die ausgewählten Kontakte hatten diese Werte bereits"
+    },
+    "syncLinkedin": {
+      "button": "Neue Kontakte von LinkedIn synchronisieren",
+      "done": "{{processed}} neue Kontakte von LinkedIn synchronisiert",
+      "none": "Keine neuen Kontakte von LinkedIn",
+      "partial": "{{processed}} synchronisiert, {{remaining}} noch ausstehend"
     }
   },
   "timeline": {
@@ -987,7 +993,12 @@
     "endDateHelp": "Leer lassen, wenn dies die aktuelle Stelle ist",
     "notes": "Notizen",
     "unknownDate": "Unbekannt",
-    "present": "Heute"
+    "present": "Heute",
+    "dateFormatsMonthYear": {
+      "eu": "MM.YYYY",
+      "us": "MM/YYYY",
+      "iso": "YYYY-MM"
+    }
   },
   "relationships": {
     "title": "Beziehungen",
@@ -1055,6 +1066,11 @@
       "cat": "Katze",
       "pet": "Haustier",
       "other": "Andere"
+    },
+    "dateFormatsMonthYear": {
+      "eu": "MM.YYYY",
+      "us": "MM/YYYY",
+      "iso": "YYYY-MM"
     }
   },
   "apiTokens": {
@@ -1138,5 +1154,9 @@
     "detailsTitle": "Fehlerdetails (nur in der Entwicklung)",
     "error": "Fehler:",
     "componentStack": "Komponenten-Stack:"
+  },
+  "dateField": {
+    "chooseDate": "Datum auswählen",
+    "clearDate": "Datum löschen"
   }
 }

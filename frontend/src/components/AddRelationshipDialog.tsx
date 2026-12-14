@@ -26,6 +26,7 @@ import { useContactSearch } from '../hooks/useContactSearch';
 import { useSnackbar } from '../context/SnackbarContext';
 import { handleError, getErrorMessage } from '../utils/errorHandler';
 import { useDateFormat } from '../DateFormatProvider';
+import DateField from './DateField';
 import { contactDisplayName } from '../utils/contactName';
 
 interface AddRelationshipDialogProps {
@@ -64,6 +65,7 @@ export default function AddRelationshipDialog({
     autoFormatBirthdayInput,
   } = useDateFormat();
   const dateFormats = t(`relationships.dateFormats.${dateFormat}`);
+  const dateFormatsMonthYear = t(`relationships.dateFormatsMonthYear.${dateFormat}`);
   const [entryMode, setEntryMode] = useState<EntryMode>('manual');
   const [name, setName] = useState('');
   const [firstname, setFirstname] = useState('');
@@ -471,22 +473,8 @@ export default function AddRelationshipDialog({
 
           {/* Start/end of the relationship (e.g. a marriage that ended) */}
           <Box sx={{ display: 'flex', gap: 2, flexDirection: { xs: 'column', sm: 'row' } }}>
-            <TextField
-              label={t('relationships.startDate')}
-              placeholder={dateFormats}
-              helperText={dateFormats}
-              value={startDate}
-              onChange={(e) => { setStartDate(e.target.value); setError(''); }}
-              fullWidth
-            />
-            <TextField
-              label={t('relationships.endDate')}
-              placeholder={dateFormats}
-              helperText={`${t('relationships.endDateHelp')} · ${dateFormats}`}
-              value={endDate}
-              onChange={(e) => { setEndDate(e.target.value); setError(''); }}
-              fullWidth
-            />
+            <DateField partial label={t('relationships.startDate')} helperText={dateFormatsMonthYear} value={startDate} onChange={(v) => { setStartDate(v); setError(''); }} fullWidth />
+            <DateField partial label={t('relationships.endDate')} helperText={`${t('relationships.endDateHelp')} · ${dateFormatsMonthYear}`} value={endDate} onChange={(v) => { setEndDate(v); setError(''); }} fullWidth />
           </Box>
 
           {error && (

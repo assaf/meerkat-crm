@@ -322,6 +322,12 @@
       "success_one": "已更新 {{count}} 个联系人",
       "success_other": "已更新 {{count}} 个联系人",
       "noneChanged": "无需更改：所选联系人已经是这些值"
+    },
+    "syncLinkedin": {
+      "button": "从 LinkedIn 同步新联系人",
+      "done": "已从 LinkedIn 同步 {{processed}} 位新联系人",
+      "none": "没有新的 LinkedIn 联系人",
+      "partial": "已同步 {{processed}} 位，剩余 {{remaining}} 位"
     }
   },
   "timeline": {
@@ -987,7 +993,12 @@
     "endDateHelp": "如果这是当前工作，请留空",
     "notes": "备注",
     "unknownDate": "未知",
-    "present": "至今"
+    "present": "至今",
+    "dateFormatsMonthYear": {
+      "eu": "MM.YYYY",
+      "us": "MM/YYYY",
+      "iso": "YYYY-MM"
+    }
   },
   "relationships": {
     "title": "关系",
@@ -1055,6 +1066,11 @@
       "cat": "猫",
       "pet": "宠物",
       "other": "其他"
+    },
+    "dateFormatsMonthYear": {
+      "eu": "MM.YYYY",
+      "us": "MM/YYYY",
+      "iso": "YYYY-MM"
     }
   },
   "apiTokens": {
@@ -1138,5 +1154,9 @@
     "detailsTitle": "错误详情（仅限开发环境）",
     "error": "错误：",
     "componentStack": "组件堆栈："
+  },
+  "dateField": {
+    "chooseDate": "选择日期",
+    "clearDate": "清除日期"
   }
 }

@@ -10,6 +10,7 @@ import {
 import AppDialog from './AppDialog';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../DateFormatProvider';
+import DateField from './DateField';
 import { todayISO } from '../utils/today';
 import ImageAttachmentField from './ImageAttachmentField';
 
@@ -21,7 +22,7 @@ interface AddNoteDialogProps {
 
 export default function AddNoteDialog({ open, onClose, onSave }: AddNoteDialogProps) {
   const { t } = useTranslation();
-  const { formatDate, parseDateInput, autoFormatDateInput, getDatePlaceholder } = useDateFormat();
+  const { formatDate, parseDateInput } = useDateFormat();
   const [content, setContent] = useState('');
   const [date, setDate] = useState(formatDate(todayISO()));
   const [image, setImage] = useState<File | null>();
@@ -80,13 +81,7 @@ export default function AddNoteDialog({ open, onClose, onSave }: AddNoteDialogPr
             required
             autoFocus
           />
-          <TextField
-            label={t('noteDialog.date')}
-            placeholder={getDatePlaceholder()}
-            value={date}
-            onChange={(e) => setDate(autoFormatDateInput(e.target.value, date))}
-            fullWidth
-          />
+          <DateField label={t('noteDialog.date')} value={date} onChange={setDate} fullWidth />
           <ImageAttachmentField type="notes" value={image} onChange={setImage} />
         </Box>
       </DialogContent>

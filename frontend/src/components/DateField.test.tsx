@@ -42,20 +42,9 @@ test('picking a day from the calendar writes the display-format date', async () 
   await waitFor(() => expect(onChange).toHaveBeenCalledWith('12/15/2026'));
 });
 
-test('clear button empties the field', () => {
-  const onChange = renderField();
-  fireEvent.click(screen.getByRole('button', { name: /clear date/i }));
-  expect(onChange).toHaveBeenCalledWith('');
-});
-
-test('partial mode picks month, stores YYYY-MM', async () => {
+test('partial mode picks a month and writes it in the display format', async () => {
   const onChange = renderField({ partial: true, value: '03/2026' });
   fireEvent.click(screen.getByRole('button', { name: /choose date/i }));
-  await waitFor(() => expect(screen.queryAllByRole('gridcell').length).toBeGreaterThan(0));
-  // March 2026 -> August 2026 via the header arrows, then pick any day.
-  for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole('button', { name: /next month/i }));
-  const day = screen.getAllByRole('gridcell').find((c) => c.textContent === '15');
-  expect(day).toBeTruthy();
-  fireEvent.click(day!);
+  fireEvent.click(await screen.findByRole('radio', { name: /august/i }));
   await waitFor(() => expect(onChange).toHaveBeenCalledWith('08/2026'));
 });

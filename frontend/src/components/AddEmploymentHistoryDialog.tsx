@@ -24,7 +24,6 @@ export default function AddEmploymentHistoryDialog({
   const { t } = useTranslation();
   const { dateFormat, formatDate, parsePartialDateInput } = useDateFormat();
   const dateFormats = t(`employmentHistory.dateFormats.${dateFormat}`);
-  const dateFormatsMonthYear = t(`employmentHistory.dateFormatsMonthYear.${dateFormat}`);
   const [organization, setOrganization] = useState('');
   const [department, setDepartment] = useState('');
   const [jobTitle, setJobTitle] = useState('');
@@ -133,7 +132,7 @@ export default function AddEmploymentHistoryDialog({
             fullWidth
           />
           <Box sx={{ display: 'flex', gap: 2 }}>
-            <DateField partial label={t('employmentHistory.startDate')} helperText={dateFormatsMonthYear} value={startDate} onChange={(v) => { setStartDate(v); setError(''); }} fullWidth />
+            <DateField partial label={t('employmentHistory.startDate')} helperText={dateFormats} value={startDate} onChange={(v) => { setStartDate(v); setError(''); }} fullWidth />
             <DateField partial label={t('employmentHistory.endDate')} helperText={t('employmentHistory.endDateHelp')} value={endDate} onChange={(v) => { setEndDate(v); setError(''); }} fullWidth />
           </Box>
           <TextField

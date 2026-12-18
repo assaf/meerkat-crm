@@ -1,120 +1,57 @@
 import { useState } from 'react';
-import { IconButton, InputAdornment, Popover, TextField } from '@mui/material';
+import { IconButton, InputAdornment, Popover, TextField, type TextFieldProps } from '@mui/material';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
-import CloseIcon from '@mui/icons-material/Close';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
-import { format, isValid, parse } from 'date-fns';
+import { format, parseISO, type Locale } from 'date-fns';
+import { de, enGB, enUS, es, fr, it, zhCN } from 'date-fns/locale';
 import { useTranslation } from 'react-i18next';
-import type { SxProps, Theme } from '@mui/material';
 import { useDateFormat } from '../DateFormatProvider';
 
-export interface DateFieldProps {
-  label?: string;
-  /** Parent-held date string in the user's display format (same contract as the text inputs this replaces). */
+const calendarLocales: Record<string, Locale> = { de, es, fr, it, zh: zhCN };
+
+type DateFieldProps = Pick<
+  TextFieldProps,
+  'label' | 'required' | 'error' | 'helperText' | 'size' | 'fullWidth' | 'sx'
+> & {
+  /** The date as the user types it, in their date format. */
   value: string;
   onChange: (value: string) => void;
-  /** Month precision (employment/relationship start-end): pick any day in the target month; value stores YYYY-MM. */
+  /** Month precision: the calendar picks a year and a month, and typing is not auto-formatted. */
   partial?: boolean;
-  required?: boolean;
-  error?: boolean;
-  helperText?: string;
-  size?: 'small' | 'medium';
-  fullWidth?: boolean;
-  autoFocus?: boolean;
-  sx?: SxProps<Theme>;
-  /** ISO yyyy-MM-dd bounds for the calendar. */
-  minDate?: string;
-  maxDate?: string;
-}
-
-const toDate = (iso: string): Date | null => {
-  if (!iso || iso.length !== 10) return null;
-  const d = parse(iso, 'yyyy-MM-dd', new Date());
-  return isValid(d) ? d : null;
 };
 
 /**
- * Date entry field: a regular text input (typing in the user's preferred
- * format works exactly as before, with auto-formatting) plus a calendar
- * button that opens a month/day (or year/month, in partial mode) calendar
- * popover. Picking a day writes the same display-format string the text
- * input produces, so downstream parsing/validation is unchanged.
+ * A date text field with a calendar button. Picking from the calendar writes the
+ * same string that typing the date would, so callers parse and validate as before.
  */
-export default function DateField({
-  label,
-  value,
-  onChange,
-  partial = false,
-  required,
-  error,
-  helperText,
-  size,
-  fullWidth,
-  autoFocus,
-  sx,
-  minDate,
-  maxDate,
-}: DateFieldProps) {
-  const { t } = useTranslation();
-  const { formatDate, parseDateInput, parsePartialDateInput, autoFormatDateInput, getDatePlaceholder } = useDateFormat();
+export default function DateField({ value, onChange, partial = false, ...textFieldProps }: DateFieldProps) {
+  const { t, i18n } = useTranslation();
+  const { dateFormat, formatDate, parseDateInput, parsePartialDateInput, autoFormatDateInput, getDatePlaceholder } =
+    useDateFormat();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
-  let calendarValue: Date | null = null;
-  if (partial) {
-    const stored = parsePartialDateInput(value);
-    if (stored) {
-      calendarValue = toDate(stored.length === 4 ? `${stored}-01-01` : stored.length === 7 ? `${stored}-01` : stored);
-    }
-  } else {
-    calendarValue = toDate(parseDateInput(value) || '');
-  }
-
-  const handleTextChange = (raw: string) => {
-    onChange(partial ? raw : autoFormatDateInput(raw, value));
-  };
-
-  const handlePick = (date: Date | null) => {
-    if (date && isValid(date)) {
-      onChange(formatDate(partial ? format(date, 'yyyy-MM') : format(date, 'yyyy-MM-dd')));
-    }
-    setAnchorEl(null);
-  };
+  // parseISO reads a year or a year and month as the first day of that period
+  const iso = partial ? parsePartialDateInput(value) : parseDateInput(value);
+  const locale = calendarLocales[i18n.language.split('-')[0]] ?? (dateFormat === 'us' ? enUS : enGB);
 
   return (
     <>
       <TextField
-        label={label}
+        {...textFieldProps}
         value={value}
-        onChange={(e) => handleTextChange(e.target.value)}
+        onChange={(e) => onChange(partial ? e.target.value : autoFormatDateInput(e.target.value, value))}
         placeholder={partial ? undefined : getDatePlaceholder()}
-        required={required}
-        error={error}
-        helperText={helperText}
-        size={size}
-        fullWidth={fullWidth}
-        autoFocus={autoFocus}
-        sx={sx}
         slotProps={{
           input: {
             endAdornment: (
               <InputAdornment position="end">
-                {value && (
-                  <IconButton
-                    size="small"
-                    aria-label={t('dateField.clearDate')}
-                    onClick={() => onChange('')}
-                    edge="end"
-                  >
-                    <CloseIcon fontSize="small" />
-                  </IconButton>
-                )}
                 <IconButton
                   size="small"
-                  aria-label={t('dateField.chooseDate')}
-                  onClick={(e) => setAnchorEl(e.currentTarget)}
                   edge="end"
+                  aria-label={t('common.chooseDate')}
+                  onClick={(e) => setAnchorEl(e.currentTarget)}
                 >
                   <CalendarMonthIcon fontSize="small" />
                 </IconButton>
@@ -123,19 +60,17 @@ export default function DateField({
           },
         }}
       />
-      <Popover
-        open={!!anchorEl}
-        anchorEl={anchorEl}
-        onClose={() => setAnchorEl(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-      >
-        <LocalizationProvider dateAdapter={AdapterDateFns}>
+      <Popover open={!!anchorEl} anchorEl={anchorEl} onClose={() => setAnchorEl(null)}>
+        <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={locale}>
           <DateCalendar
-            value={calendarValue}
-            minDate={minDate ? (toDate(minDate) ?? undefined) : undefined}
-            maxDate={maxDate ? (toDate(maxDate) ?? undefined) : undefined}
-            onChange={handlePick}
+            value={iso ? parseISO(iso) : null}
+            views={partial ? ['year', 'month'] : undefined}
+            openTo={partial ? 'month' : undefined}
+            onChange={(date, selectionState) => {
+              if (!date || selectionState === 'partial') return;
+              onChange(formatDate(format(date, partial ? 'yyyy-MM' : 'yyyy-MM-dd')));
+              setAnchorEl(null);
+            }}
           />
         </LocalizationProvider>
       </Popover>

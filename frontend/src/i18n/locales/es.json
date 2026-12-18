@@ -322,12 +322,6 @@
       "success_one": "{{count}} contacto actualizado",
       "success_other": "{{count}} contactos actualizados",
       "noneChanged": "No había nada que cambiar: los contactos seleccionados ya tenían estos valores"
-    },
-    "syncLinkedin": {
-      "button": "Sincronizar contactos nuevos desde LinkedIn",
-      "done": "{{processed}} contactos nuevos sincronizados desde LinkedIn",
-      "none": "No hay contactos nuevos de LinkedIn",
-      "partial": "{{processed}} sincronizados, quedan {{remaining}}"
     }
   },
   "timeline": {
@@ -494,6 +488,7 @@
     "dateInvalid": "Formato de fecha inválido. Verifica tu configuración de formato de fecha."
   },
   "common": {
+    "chooseDate": "Elegir fecha",
     "save": "Guardar",
     "saving": "Guardando...",
     "cancel": "Cancelar",
@@ -993,12 +988,7 @@
     "endDateHelp": "Dejar en blanco si es el empleo actual",
     "notes": "Notas",
     "unknownDate": "Desconocida",
-    "present": "Actualidad",
-    "dateFormatsMonthYear": {
-      "eu": "MM.YYYY",
-      "us": "MM/YYYY",
-      "iso": "YYYY-MM"
-    }
+    "present": "Actualidad"
   },
   "relationships": {
     "title": "Relaciones",
@@ -1066,11 +1056,6 @@
       "cat": "Gato",
       "pet": "Mascota",
       "other": "Otro"
-    },
-    "dateFormatsMonthYear": {
-      "eu": "MM.YYYY",
-      "us": "MM/YYYY",
-      "iso": "YYYY-MM"
     }
   },
   "apiTokens": {
@@ -1154,9 +1139,5 @@
     "detailsTitle": "Detalles del error (solo en desarrollo)",
     "error": "Error:",
     "componentStack": "Pila de componentes:"
-  },
-  "dateField": {
-    "chooseDate": "Elegir fecha",
-    "clearDate": "Borrar fecha"
   }
 }

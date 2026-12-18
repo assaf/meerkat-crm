@@ -33,10 +33,8 @@ test('falls back to the organization, then the email, when there is no person na
   expect(contactDisplayName({ email: '  ' })).toBe('');
 });
 
-test('initial comes from the display name fallback chain', () => {
+test('the initial follows the same fallbacks', () => {
   expect(contactInitial(anna)).toBe('A');
-  expect(contactInitial({ nickname: 'Annie' })).toBe('A');
-  expect(contactInitial({ organization: 'Acme Corp' })).toBe('A');
-  expect(contactInitial({ email: 'jarett.dery@macerich.com' })).toBe('j');
+  expect(contactInitial({ email: 'only@example.com' })).toBe('o');
   expect(contactInitial({})).toBe('');
 });

@@ -162,7 +162,8 @@ function DashboardPage() {
     return formattedDate;
   };
 
-  const getContactName = (contact: Contact) => contactDisplayName(contact, { nickname: true });
+  const getContactName = (contact: Contact) =>
+    `${contact.nickname || contact.firstname} ${contact.lastname}`.trim() || contactDisplayName(contact);
 
 
   if (loading) {

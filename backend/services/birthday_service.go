@@ -10,24 +10,19 @@ import (
 	"gorm.io/gorm"
 )
 
-// contactBirthdayName mirrors the frontend display-name fallback: a person
-// name (nickname preferred, as before), then organization, then email, so
-// email-only contacts still show something on their birthday card.
+// contactBirthdayName is the name on a birthday reminder: the person's name with the
+// nickname preferred, or else the organization or email, as the web app shows it.
 func contactBirthdayName(c models.Contact) string {
-	name := c.Firstname
+	first := c.Firstname
 	if c.Nickname != "" {
-		name = c.Nickname
+		first = c.Nickname
 	}
-	if c.Lastname != "" {
-		name += " " + c.Lastname
+	for _, name := range []string{first + " " + c.Lastname, c.Organization, c.Email} {
+		if name = strings.TrimSpace(name); name != "" {
+			return name
+		}
 	}
-	if strings.TrimSpace(name) != "" {
-		return strings.TrimSpace(name)
-	}
-	if strings.TrimSpace(c.Organization) != "" {
-		return strings.TrimSpace(c.Organization)
-	}
-	return strings.TrimSpace(c.Email)
+	return ""
 }
 
 // GetUpcomingBirthdays fetches upcoming birthdays for a specific user

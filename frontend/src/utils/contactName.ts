@@ -42,5 +42,5 @@ export function contactDisplayName(
 
 /** First character of the display name, for avatar fallbacks. */
 export function contactInitial(contact: ContactNameParts): string {
-  return contactDisplayName(contact, { nickname: true }).replace(/^"/, '').charAt(0);
+  return contactDisplayName(contact).charAt(0);
 }

@@ -9,7 +9,9 @@ test.describe('CardDAV', () => {
     const response = await page.request.get(`${APP_ORIGIN}/.well-known/carddav`, { maxRedirects: 0 });
     expect(response.status()).toBeGreaterThanOrEqual(301);
     expect(response.status()).toBeLessThanOrEqual(308);
-    expect(response.headers()['location']).toContain('/carddav');
+    // Only the path: an absolute URL would name nginx's own http and port 8080,
+    // which are wrong behind a TLS proxy
+    expect(response.headers()['location']).toBe('/carddav/');
   });
 
   test('PROPFIND needs valid credentials and then lists the principal', async ({ page }) => {

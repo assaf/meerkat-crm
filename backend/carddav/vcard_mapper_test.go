@@ -134,20 +134,18 @@ func TestNoDuplicateFromStaleExtra(t *testing.T) {
 	}
 }
 
-// TestDuplicateProdIDInExtraEmittedOnce verifies a card that passed through
-// both Apple Contacts and Fastmail's Cyrus (two PRODID properties preserved
-// in vcard_extra) exports exactly one: Cyrus refuses to store duplicates.
-func TestDuplicateProdIDInExtraEmittedOnce(t *testing.T) {
+// TestProdIDInExtraNotExported: PRODID names the product that wrote a card, so the
+// ones a contact collected from Apple Contacts and Fastmail are not sent back.
+// Fastmail's Cyrus refuses to store a card that carries two.
+func TestProdIDInExtraNotExported(t *testing.T) {
 	c := &models.Contact{
 		Firstname:  "Met",
 		Lastname:   "Concierge",
 		VCardExtra: `{"properties":{"PRODID":[{"Value":"-//Apple Inc.//macOS 26.5//EN","Params":{},"Group":""},{"Value":"-//CyrusIMAP.org//Cyrus//EN","Params":{},"Group":""}]}}`,
 	}
 
-	card := ContactToVCard(c, "")
-
-	if got := len(card["PRODID"]); got != 1 {
-		t.Errorf("expected exactly 1 PRODID on export, got %d: %v", got, card["PRODID"])
+	if got := ContactToVCard(c, "")["PRODID"]; len(got) != 0 {
+		t.Errorf("expected no PRODID on export, got %v", got)
 	}
 }
 

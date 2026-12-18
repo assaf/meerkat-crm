@@ -228,12 +228,6 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 				if mapped[name] {
 					continue
 				}
-				// PRODID is a singleton: a card that passed through both a client
-				// (e.g. Apple) and Fastmail's Cyrus carries two, and Cyrus refuses
-				// to store a card with more than one.
-				if name == "PRODID" && len(fields) > 1 {
-					fields = fields[:1]
-				}
 				for _, field := range fields {
 					card.Add(name, &field)
 				}
@@ -1071,9 +1065,12 @@ func normalizeBirthday(bday string) string {
 // otherwise they would be emitted twice on export.
 func mappedVCardFields() map[string]bool {
 	return map[string]bool{
-		vcard.FieldVersion:       true,
-		vcard.FieldUID:           true,
-		vcard.FieldRevision:      true, // derived from UpdatedAt on export
+		vcard.FieldVersion:  true,
+		vcard.FieldUID:      true,
+		vcard.FieldRevision: true, // derived from UpdatedAt on export
+		// Names the product that wrote the card, which on export is Meerkat. Carrying
+		// the remote's over accumulates them, and Cyrus (Fastmail) refuses a card with two.
+		vcard.FieldProductID:     true,
 		vcard.FieldFormattedName: true,
 		vcard.FieldName:          true,
 		vcard.FieldNickname:      true,

@@ -60,7 +60,13 @@ export default function DateField({ value, onChange, partial = false, ...textFie
           },
         }}
       />
-      <Popover open={!!anchorEl} anchorEl={anchorEl} onClose={() => setAnchorEl(null)}>
+      <Popover
+        open={!!anchorEl}
+        anchorEl={anchorEl}
+        onClose={() => setAnchorEl(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
         <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={locale}>
           <DateCalendar
             value={iso ? parseISO(iso) : null}

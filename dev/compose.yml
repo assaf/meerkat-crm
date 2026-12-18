@@ -1,0 +1,75 @@
+# Dev stage: the image built from this checkout, next to a real Baikal server.
+# Use the `make stage-*` targets; see docs/development/dev-stage.md.
+#
+# Every value has a working default, so dev/.env is optional.
+# All passwords here are public test values. Never put real data in this stack.
+name: meerkat-stage
+
+services:
+  meerkat:
+    image: meerkat-crm:stage
+    build:
+      context: ..
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-stage-only-jwt-key-not-a-secret-0123456789}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-ZGV2LXN0YWdlLW9ubHktZW5jcnlwdGlvbi1rZXkhISE=}
+      FRONTEND_URL: http://localhost:${MEERKAT_PORT:-7400}
+      CARDDAV_ENABLED: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM_EMAIL: meerkat@stage.test
+    volumes:
+      - meerkat-data:/app/data
+      - meerkat-photos:/app/static/photos
+    ports:
+      - "127.0.0.1:${MEERKAT_PORT:-7400}:8080"
+    depends_on:
+      baikal:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  baikal:
+    image: ckulka/baikal:0.10.1-nginx
+    environment:
+      BAIKAL_USER: ${STAGE_USER:-dev}
+      BAIKAL_PASSWORD: ${STAGE_PASSWORD:-Stage-Only-Passw0rd!}
+    volumes:
+      - ./baikal/provision.sh:/docker-entrypoint.d/35-provision.sh:ro
+      - ./baikal/provision.php:/opt/stage/provision.php:ro
+      - baikal-config:/var/www/baikal/config
+      - baikal-data:/var/www/baikal/Specific
+    ports:
+      - "127.0.0.1:${BAIKAL_PORT:-8800}:80"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://127.0.0.1/"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8825}:8025"
+
+  seed:
+    image: python:3.13-alpine
+    profiles: [tools]
+    environment:
+      STAGE_USER: ${STAGE_USER:-dev}
+      STAGE_PASSWORD: ${STAGE_PASSWORD:-Stage-Only-Passw0rd!}
+    volumes:
+      - ./seed:/seed:ro
+    command: ["python", "-B", "/seed/seed.py"]
+
+volumes:
+  meerkat-data:
+  meerkat-photos:
+  baikal-config:
+  baikal-data:

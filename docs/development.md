@@ -12,4 +12,5 @@ Meerkat CRM is a two-service application: a Go REST API and a React SPA. Both ru
 - [Backend](development/backend.md) — setup, conventions, adding endpoints, migrations
 - [Frontend](development/frontend.md) — setup, conventions, hooks, translations
 - [Testing](development/testing.md) — unit, integration, and E2E tests
+- [Dev stage](development/dev-stage.md) — local stack with Baikal and test data
 - [Contributing](development/contributing.md) — workflow, code style, pull requests

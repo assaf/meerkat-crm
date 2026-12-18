@@ -1,4 +1,4 @@
-.PHONY: help install format format-check lint typecheck test precommit build openapi
+.PHONY: help install format format-check lint typecheck test precommit build openapi stage-doctor stage-up stage-seed stage-logs stage-down stage-reset
 
 YARN ?= corepack yarn
 # Base for format-check: only files changed since it are checked, so legacy
@@ -41,3 +41,23 @@ precommit: format-check lint typecheck test ## All checks except E2E
 build: ## Build backend binary and frontend bundle
 	cd backend && go build -o meerkat .
 	cd frontend && REACT_APP_API_URL= $(YARN) build
+
+STAGE = docker compose -f dev/compose.yml
+
+stage-doctor: ## Check that this machine can run the dev stage
+	./dev/doctor.sh
+
+stage-up: ## Build this checkout and start the dev stage
+	$(STAGE) up -d --build --wait
+
+stage-seed: ## Fill the dev stage with test data and run a contact sync
+	$(STAGE) run --rm seed
+
+stage-logs: ## Follow the dev stage logs
+	$(STAGE) logs -f
+
+stage-down: ## Stop the dev stage, keeping its data
+	$(STAGE) down
+
+stage-reset: ## Stop the dev stage and delete its data
+	$(STAGE) down -v

@@ -1,7 +1,11 @@
 #!/bin/sh
 # Checks that this machine can run the dev stage.
 cd "$(dirname "$0")" || exit 1
-[ -f .env ] && . ./.env
+# Read the ports from .env without running the file as shell code.
+for name in MEERKAT_PORT BAIKAL_PORT MAILPIT_PORT; do
+    value=$(sed -n "s/^$name=\([0-9]*\).*/\1/p" .env 2>/dev/null | tail -1)
+    [ -n "$value" ] && eval "$name=$value"
+done
 fail=0
 ok() { echo "ok    $1"; }
 bad() { echo "FAIL  $1"; fail=1; }

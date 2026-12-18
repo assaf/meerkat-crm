@@ -39,7 +39,7 @@ To change ports or the password, `cp dev/.env.example dev/.env` and edit it. A c
 `make stage-seed` ends with `seeded`. It can be run again at any time. Then:
 
 1. Sign in to Meerkat. There are four contacts: two created in Meerkat (Mira, Milo) and two pulled from Baikal (Berta, Bruno).
-2. In Settings, the CardDAV connection shows a successful sync and the calendar subscription is listed. Sync the calendar there to import its event.
+2. Under Settings → Data, the CardDAV connection shows a successful sync and the calendar subscription is listed. Sync the calendar there to import its event.
 3. Add a contact in Meerkat, sync again, and it appears in Baikal. `make stage-seed` also runs a contact sync.
 
 ## Addresses inside and outside the stage

@@ -89,8 +89,10 @@ END:VCALENDAR
 
 def seed_meerkat():
     # Fails harmlessly once the user exists. The first user becomes admin.
-    api("POST", "/register", {"username": USER, "email": f"{USER}@stage.test", "password": PASSWORD})
-    must("POST", "/login", {"identifier": USER, "password": PASSWORD})
+    registration = api("POST", "/register", {"username": USER, "email": f"{USER}@stage.test", "password": PASSWORD})
+    status, result = api("POST", "/login", {"identifier": USER, "password": PASSWORD})
+    if status >= 300:
+        raise SystemExit(f"login failed with {status}: {result}\nregistration said: {registration}")
 
     if must("GET", "/contacts?limit=1")["total"] == 0:
         soon = TODAY + datetime.timedelta(days=5)
@@ -102,6 +104,8 @@ def seed_meerkat():
             must("POST", "/contacts", contact)
 
     if api("GET", "/carddav/connection")[0] == 404:
+        # First run only: writing these again would undo later edits and deletions.
+        seed_baikal()
         must("PUT", "/carddav/connection", {
             "base_url": f"{BAIKAL}/",
             "address_book_path": f"/dav.php/addressbooks/{USER}/default/",
@@ -132,13 +136,14 @@ def sync_contacts():
         connection = must("GET", "/carddav/connection")
         if not connection["sync_running"]:
             break
+    else:
+        raise SystemExit("contact sync is still running after 60 seconds")
     if connection["last_sync_status"] != "success":
         raise SystemExit(f"contact sync failed: {connection}")
     print("contact sync:", json.dumps(connection.get("last_sync_stats")))
 
 
 if __name__ == "__main__":
-    seed_baikal()
     seed_meerkat()
     sync_contacts()
     print("seeded")
